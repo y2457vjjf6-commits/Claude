@@ -1,4 +1,5 @@
 import { WZDocument } from '../types';
+import { pasujeFraza } from './search';
 
 /** Nazwy towarów wpisane w dotychczasowych dokumentach — od najczęstszych. */
 export function itemNameSuggestions(documents: WZDocument[], limit = 200): string[] {
@@ -29,16 +30,15 @@ export function unitSuggestions(documents: WZDocument[]): string[] {
 
 /** Czy dokument pasuje do frazy — razem z nazwami towarów i osobą odbierającą. */
 export function documentMatches(doc: WZDocument, fraza: string): boolean {
-  const q = fraza.trim().toLowerCase();
-  if (!q) return true;
   const pola: unknown[] = [
     doc.number,
     doc.contractor?.name,
     doc.orderNo,
     doc.dateIssued,
+    String(doc.dateIssued || '').split('-').reverse().join('.'),
     doc.receivedBy,
     doc.notes,
     ...(doc.items || []).flatMap((it) => [it.name, it.order])
   ];
-  return pola.some((v) => String(v || '').toLowerCase().includes(q));
+  return pasujeFraza(pola, fraza);
 }

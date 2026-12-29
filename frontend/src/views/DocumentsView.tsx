@@ -65,8 +65,7 @@ export default function DocumentsView(props: Props) {
 
   const znalezione = useMemo(() => {
     const pasujace = documents.filter((d) => {
-      if (!query) return true;
-      return documentMatches(d, query) || formatDatePl(d.dateIssued).includes(query);
+      return documentMatches(d, query);
     });
     return sortRows(pasujace, sort, wartosc);
   }, [documents, query, sort]);
@@ -146,13 +145,13 @@ export default function DocumentsView(props: Props) {
                       onToggle={zaznaczanie.wszystkie}
                     />
                   </th>
-                  <SortableTh label="Numer" sortKey="numer" sort={sort} onSort={sortuj} style={{ width: 130 }} />
-                  <SortableTh label="Data" sortKey="data" sort={sort} onSort={sortuj} style={{ width: 118 }} />
+                  <SortableTh label="Numer" sortKey="numer" sort={sort} onSort={sortuj} className="kol-numer" />
+                  <SortableTh label="Data" sortKey="data" sort={sort} onSort={sortuj} className="kol-data" />
                   <SortableTh label="Odbiorca" sortKey="odbiorca" sort={sort} onSort={sortuj} />
-                  <SortableTh label="Nr zamówienia" sortKey="zamowienie" sort={sort} onSort={sortuj} style={{ width: 160 }} />
-                  <SortableTh label="Pozycje" sortKey="pozycje" sort={sort} onSort={sortuj} className="th-num" style={{ width: 92 }} />
-                  <SortableTh label="Stan" sortKey="status" sort={sort} onSort={sortuj} style={{ width: 122 }} />
-                  <th className="th-actions" style={{ width: 138 }}>Akcje</th>
+                  <SortableTh label="Nr zamówienia" sortKey="zamowienie" sort={sort} onSort={sortuj} className="kol-zamowienie" />
+                  <SortableTh label="Pozycje" sortKey="pozycje" sort={sort} onSort={sortuj} className="th-num kol-dodatkowa" />
+                  <SortableTh label="Stan" sortKey="status" sort={sort} onSort={sortuj} className="kol-stan" />
+                  <th className="th-actions kol-akcje">Akcje</th>
                 </tr>
               </thead>
               <tbody>
@@ -274,7 +273,7 @@ function Row({ doc: d, kolejnosc, zaznaczony, onSelect, onEdit, onPreview, onPri
       <td className="num">{formatDatePl(d.dateIssued)}</td>
       <td>{d.contractor?.name || '—'}</td>
       <td>{d.orderNo || ''}</td>
-      <td className="td-num">{d.items.filter((i) => i.name).length}</td>
+      <td className="td-num kol-dodatkowa">{d.items.filter((i) => i.name).length}</td>
       <td>
         <DocState printedAt={d.printedAt} emailedAt={d.emailedAt} emailedTo={d.emailedTo} />
       </td>

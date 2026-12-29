@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { LogIn, Loader2, ShieldCheck } from 'lucide-react';
 import { AppState, UserAccount } from '../types';
+import PasswordInput from '../components/PasswordInput';
+import SlatMark from '../components/SlatMark';
 import { createUser, login as sprawdzLogowanie, podpowiadanyLogin } from '../lib/auth';
 
 interface Props {
@@ -70,21 +72,7 @@ export default function LoginView({ state, onLogin, onCreateOwner }: Props) {
     <div className="login-screen" data-testid="login-screen">
       <div className="login-box">
         <div className="login-brand">
-          <svg className="login-mark" viewBox="0 0 48 48" aria-hidden="true">
-            <rect x="0" y="0" width="48" height="48" rx="12" fill="var(--accent-solid)" />
-            <text
-              x="24"
-              y="32"
-              textAnchor="middle"
-              fontFamily="'Archivo Variable', sans-serif"
-              fontWeight="700"
-              fontSize="21"
-              letterSpacing="0.5"
-              fill="var(--accent-fg)"
-            >
-              LR
-            </text>
-          </svg>
+          <SlatMark className="login-mark" />
           <div>
             <div className="login-logo">LECHROL</div>
             <div className="login-sub">Oferty i produkcja</div>
@@ -124,8 +112,7 @@ export default function LoginView({ state, onLogin, onCreateOwner }: Props) {
             </label>
             <label className="field">
               <span>Hasło</span>
-              <input
-                type="password"
+              <PasswordInput
                 className="input"
                 data-testid="setup-password"
                 value={haslo}
@@ -135,8 +122,7 @@ export default function LoginView({ state, onLogin, onCreateOwner }: Props) {
             </label>
             <label className="field">
               <span>Powtórz hasło</span>
-              <input
-                type="password"
+              <PasswordInput
                 className="input"
                 data-testid="setup-password2"
                 value={haslo2}
@@ -176,8 +162,7 @@ export default function LoginView({ state, onLogin, onCreateOwner }: Props) {
             </label>
             <label className="field">
               <span>Hasło</span>
-              <input
-                type="password"
+              <PasswordInput
                 className="input"
                 data-testid="login-password"
                 autoFocus={zapamietany}

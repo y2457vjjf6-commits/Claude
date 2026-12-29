@@ -4,6 +4,7 @@ import { buildPrintHtml, wzPrintable } from './printing';
 import { buildOfferHtml } from './printingOffer';
 import { offerPrintable } from './offerActions';
 import { emailPrintable } from './docActions';
+import type { DaneRaportu } from './mailing';
 
 /** Kilka dokumentów w jednym wydruku — każdy od nowej strony. */
 export function sklejDoWydruku(czesci: string[]): string {
@@ -40,6 +41,8 @@ export interface WynikWysylki {
   wyslane: number;
   pominiete: string[];
   bledy: string[];
+  /** To samo po kolei i z adresami — do raportu na główny adres firmy */
+  raport: Pick<DaneRaportu, 'sent' | 'failed' | 'skipped' | 'stopped'>;
 }
 
 /** Wysyłka wielu dokumentów po kolei — każdy ze swoim załącznikiem i adresem.
@@ -51,21 +54,39 @@ export async function emailMany<T>(
   opis: (item: T) => { printable: ReturnType<typeof wzPrintable>; nazwa: string },
   onSent: (item: T) => void
 ): Promise<WynikWysylki> {
-  const wynik: WynikWysylki = { wyslane: 0, pominiete: [], bledy: [] };
+  const wynik: WynikWysylki = {
+    wyslane: 0,
+    pominiete: [],
+    bledy: [],
+    raport: { sent: [], failed: [], skipped: [] }
+  };
   for (let i = 0; i < pozycje.length; i++) {
     const { printable, nazwa } = opis(pozycje[i]);
     if (!printable.recipient) {
       wynik.pominiete.push(nazwa);
+      wynik.raport.skipped.push({ name: nazwa, reason: 'brak adresu e-mail' });
       continue;
     }
     toast(`Wysyłanie ${i + 1} z ${pozycje.length}: ${nazwa}…`);
-    // potwierdzenie było raz, na całą paczkę
-    const ok = await emailPrintable(printable, settings, () => {}, async () => true);
+    // Potwierdzenie było raz, na całą paczkę. Komunikat błędu przechwytujemy,
+    // bo w paczce nikt nie zdążyłby go przeczytać — trafia do raportu.
+    let powod = '';
+    const ok = await emailPrintable(
+      printable,
+      settings,
+      (msg, isError) => {
+        if (isError) powod = msg.replace(/^Nie udało się wysłać:\s*/, '');
+      },
+      async () => true
+    );
+    const osoba = { name: nazwa, email: printable.recipient };
     if (ok) {
       wynik.wyslane += 1;
+      wynik.raport.sent.push(osoba);
       onSent(pozycje[i]);
     } else {
       wynik.bledy.push(nazwa);
+      wynik.raport.failed.push({ ...osoba, error: powod || 'nieznany błąd' });
     }
   }
   return wynik;

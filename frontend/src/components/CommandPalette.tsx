@@ -1,7 +1,8 @@
 import { ReactElement, useEffect, useMemo, useRef, useState } from 'react';
-import { FileText, FileSpreadsheet, Handshake, Plus, Search, Settings2, BarChart3 } from 'lucide-react';
+import { FileText, FileSpreadsheet, Handshake, Plus, Search, Settings2, BarChart3, SlidersHorizontal, Send } from 'lucide-react';
 import { AppState, ViewName } from '../types';
 import { formatDatePl } from '../lib/printing';
+import { pasujeFraza } from '../lib/search';
 import { formatMoney, offerTotals, OFFER_STATUS_LABELS } from '../lib/offers';
 
 export interface PaletteHandlers {
@@ -38,7 +39,7 @@ export default function CommandPalette({ state, handlers, onClose }: Props) {
 
   const pozycje = useMemo<Pozycja[]>(() => {
     const pasuje = (...pola: (string | undefined)[]) =>
-      !query || pola.some((p) => String(p || '').toLowerCase().includes(query));
+      pasujeFraza(pola, query);
 
     const dokumenty = state.documents
       .filter((d) =>
@@ -98,6 +99,22 @@ export default function CommandPalette({ state, handlers, onClose }: Props) {
         opis: 'Wyceń zamówienie dla klienta',
         ikona: <Plus className="icon" />,
         uruchom: handlers.nowaOferta
+      },
+      {
+        id: 'akcja-konfigurator',
+        grupa: 'Działania',
+        tytul: 'Konfigurator produktu',
+        opis: 'Dobierz model, tkaninę i dodatki z ceną na żywo',
+        ikona: <SlidersHorizontal className="icon" />,
+        uruchom: () => handlers.idzDo('configurator')
+      },
+      {
+        id: 'akcja-wysylka',
+        grupa: 'Działania',
+        tytul: 'Wysyłka masowa',
+        opis: 'Jedna wiadomość do wielu kontrahentów, z potwierdzeniem',
+        ikona: <Send className="icon" />,
+        uruchom: () => handlers.idzDo('mailing')
       },
       {
         id: 'akcja-zestawienia',

@@ -10,9 +10,10 @@ let mainWindow = null;
 
 // Tło okna (ciemny motyw) wchodzi w marginesy strony przy generowaniu PDF
 // i przy drukowaniu — na czas renderowania dokumentu przestawiamy je na białe.
-const WINDOW_BG = '#1D1813';
+const WINDOW_BG = '#131110';
 
 const qcServer = require('./qc-server');
+const mailer = require('./mailer');
 
 const dataFile = () => path.join(app.getPath('userData'), 'dane-wz.json');
 const backupFile = () => path.join(app.getPath('userData'), 'dane-wz.backup.json');
@@ -279,6 +280,18 @@ ipcMain.handle('doc:testEmail', async (_ev, smtp) => {
   } catch (err) {
     return { ok: false, error: describeSmtpError(err) };
   }
+});
+
+// ---------- Wiadomości bez dokumentu: wysyłka masowa i raporty ----------
+
+ipcMain.handle('mail:send', (_ev, payload) => mailer.wyslij(payload, describeSmtpError));
+
+ipcMain.handle('mail:pickFiles', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    title: 'Wybierz załączniki',
+    properties: ['openFile', 'multiSelections']
+  });
+  return canceled ? [] : mailer.zapamietajPliki(filePaths);
 });
 
 // Techniczne komunikaty nodemailera na podpowiedzi zrozumiałe dla użytkownika

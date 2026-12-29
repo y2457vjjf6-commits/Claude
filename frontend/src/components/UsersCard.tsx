@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plus, KeyRound, Trash2, UserPlus } from 'lucide-react';
+import PasswordInput from './PasswordInput';
 import { AppState, AskConfirm, Department, UserAccount, UserRole } from '../types';
 import { createUser, findUser, hashPassword, normalizujLogin, OPISY_STANOWISK, OPISY_UPRAWNIEN } from '../lib/auth';
 import { ODDZIALY, OPISY_ODDZIALOW } from '../lib/departments';
@@ -168,8 +169,7 @@ export default function UsersCard({ state, currentUser, onPersist, toast, askCon
           </div>
           {zmianaHasla?.id === u.id && (
             <div className="user-row" style={{ gridColumn: '1 / -1' }}>
-              <input
-                type="password"
+              <PasswordInput
                 className="input"
                 data-testid={`user-new-password-${u.login}`}
                 placeholder="nowe hasło, co najmniej 6 znaków"
@@ -223,8 +223,7 @@ export default function UsersCard({ state, currentUser, onPersist, toast, askCon
             </option>
           ))}
         </select>
-        <input
-          type="password"
+        <PasswordInput
           className="input"
           data-testid="new-user-password"
           placeholder="hasło"

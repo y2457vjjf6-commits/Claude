@@ -8,6 +8,8 @@ import { zestawy } from '../lib/specTemplates';
 import { ODDZIALY, OPISY_ODDZIALOW } from '../lib/departments';
 import { wolno } from '../lib/auth';
 import UsersCard from '../components/UsersCard';
+import AppearanceCard from '../components/AppearanceCard';
+import PasswordInput from '../components/PasswordInput';
 import { uid } from '../lib/storage';
 import { AppState, UserAccount } from '../types';
 import { dataLocation, hasApi } from '../lib/storage';
@@ -16,6 +18,8 @@ import { MAX_BOK, resizePhoto } from '../lib/photos';
 import { RYSUNKI_PRODUKTOW } from '../assets/productIcons';
 import { AskConfirm } from '../types';
 
+export type ZakladkaUstawien = 'firma' | 'wyglad' | 'oferty' | 'produkcja' | 'biblioteki' | 'konta' | 'poczta' | 'dane';
+
 interface Props {
   state: AppState;
   /** Kto jest zalogowany; null = program bez kont */
@@ -23,9 +27,11 @@ interface Props {
   onPersist: (next: AppState) => Promise<void>;
   toast: (msg: string, isError?: boolean) => void;
   askConfirm: AskConfirm;
+  /** Zakładka otwierana na start, np. gdy ktoś przyszedł ustawić skrzynkę */
+  startTab?: ZakladkaUstawien;
 }
 
-export default function SettingsView({ state, currentUser, onPersist, toast, askConfirm }: Props) {
+export default function SettingsView({ state, currentUser, onPersist, toast, askConfirm, startTab }: Props) {
   const st = state.settings;
   const [form, setForm] = useState({
     sName: st.seller.name,
@@ -74,9 +80,7 @@ export default function SettingsView({ state, currentUser, onPersist, toast, ask
   const [location, setLocation] = useState<string | null>(null);
   // Ustawienia urosły do ośmiu kart — jedna długa strona znaczyła przewijanie
   // w poszukiwaniu pola, o którym wiadomo, że gdzieś jest.
-  const [zakladka, setZakladka] = useState<
-    'firma' | 'oferty' | 'produkcja' | 'biblioteki' | 'konta' | 'poczta' | 'dane'
-  >('firma');
+  const [zakladka, setZakladka] = useState<ZakladkaUstawien>(startTab || 'firma');
   const [testing, setTesting] = useState(false);
   const [testingBox, setTestingBox] = useState(false);
 
@@ -317,6 +321,16 @@ export default function SettingsView({ state, currentUser, onPersist, toast, ask
         <button
           type="button"
           role="tab"
+          className={'chip' + (zakladka === 'wyglad' ? ' active' : '')}
+          aria-selected={zakladka === 'wyglad'}
+          data-testid="settings-tab-wyglad"
+          onClick={() => setZakladka('wyglad')}
+        >
+          Wygląd
+        </button>
+        <button
+          type="button"
+          role="tab"
           className={'chip' + (zakladka === 'oferty' ? ' active' : '')}
           aria-selected={zakladka === 'oferty'}
           data-testid="settings-tab-oferty"
@@ -409,6 +423,8 @@ export default function SettingsView({ state, currentUser, onPersist, toast, ask
       </div>
         </div>
       )}
+
+      {zakladka === 'wyglad' && <AppearanceCard state={state} onPersist={onPersist} />}
 
       {zakladka === 'oferty' && (
         <div className="tab-panel" key="oferty" data-testid="settings-panel-oferty">
@@ -1290,14 +1306,14 @@ export default function SettingsView({ state, currentUser, onPersist, toast, ask
           </label>
           <label className="field">
             <span>Hasło</span>
-            <input type="password" className="input" data-testid="smtp-pass-input" value={form.mPass} onChange={(e) => set({ mPass: e.target.value })} />
+            <PasswordInput className="input" data-testid="smtp-pass-input" value={form.mPass} onChange={(e) => set({ mPass: e.target.value })} />
           </label>
           <label className="field">
             <span>Nadawca (pole „Od”)</span>
             <input type="text" className="input" data-testid="smtp-from-input" placeholder="np. biuro@lechrol.pl" value={form.mFrom} onChange={(e) => set({ mFrom: e.target.value })} />
           </label>
           <label className="field">
-            <span>Kopia dla nas (ukryta)</span>
+            <span>Główny adres firmy (kopie i potwierdzenia)</span>
             <input
               type="email"
               className="input"
@@ -1306,6 +1322,9 @@ export default function SettingsView({ state, currentUser, onPersist, toast, ask
               value={form.mCopyTo}
               onChange={(e) => set({ mCopyTo: e.target.value })}
             />
+            <span className="field-hint">
+              Dostaje ukrytą kopię każdego dokumentu i raport po każdej wysyłce masowej.
+            </span>
           </label>
           <label className="field">
             <span>Temat wiadomości ({'{numer}'} = numer WZ)</span>
@@ -1392,8 +1411,7 @@ export default function SettingsView({ state, currentUser, onPersist, toast, ask
             </label>
             <label className="field">
               <span>Hasło</span>
-              <input
-                type="password"
+              <PasswordInput
                 className="input"
                 data-testid="imap-pass-input"
                 value={form.iPass}

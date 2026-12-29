@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, Plus, Pencil, Trash2, LayoutGrid, Clock, Printer, FileOutput } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, LayoutGrid, Clock, Printer, FileOutput, Factory } from 'lucide-react';
 import { ProductionOrder, Stage, StageEvent, UserAccount } from '../types';
 import {
   leastAdvancedStage,
@@ -10,6 +10,10 @@ import {
 } from '../lib/production';
 import { todayStr } from '../lib/dates';
 import { mojaPozycja, mojeZlecenie } from '../lib/departments';
+import { formatDatePl } from '../lib/printing';
+import { pasujeFraza } from '../lib/search';
+import { isRowBackgroundClick, useRowKeyboard } from '../hooks/useRowKeyboard';
+import PopMenu from '../components/PopMenu';
 
 interface Props {
   orders: ProductionOrder[];
@@ -32,6 +36,14 @@ function mianoZlecen(n: number): string {
   const d = n % 10;
   const s = n % 100;
   return d >= 2 && d <= 4 && (s < 12 || s > 14) ? 'zlecenia' : 'zleceń';
+}
+
+/** „za 1 dzień", „2 dni po terminie", „dziś" */
+export function opisTerminu(dni: number): string {
+  if (dni === 0) return 'dziś';
+  const ile = Math.abs(dni);
+  const slowo = ile === 1 ? 'dzień' : 'dni';
+  return dni < 0 ? `${ile} ${slowo} po terminie` : `za ${ile} ${slowo}`;
 }
 
 /** Ile dni do terminu — ujemnie, gdy po terminie. */
@@ -66,13 +78,8 @@ export default function OrdersView({
   const spoznione = useMemo(() => overdueOrders(moje, stages, dzis), [moje, stages, dzis]);
 
   const widoczne = useMemo(() => {
-    const szukane = q.trim().toLowerCase();
     const pasuje = (o: ProductionOrder) =>
-      !szukane ||
-      [o.number, o.ownNumber, o.client, o.notes, ...o.items.map((i) => `${i.name} ${i.material}`)]
-        .join(' ')
-        .toLowerCase()
-        .includes(szukane);
+      pasujeFraza([o.number, o.ownNumber, o.client, o.notes, ...o.items.flatMap((i) => [i.name, i.material])], q);
     // Zlecenie trafia do zakładki etapu, gdy choć jedna jego pozycja tam stoi —
     // zlecenie z ośmioma roletami bywa naraz w trzech etapach.
     const wEtapie = (o: ProductionOrder) =>
@@ -148,7 +155,7 @@ export default function OrdersView({
               <div className="followup-row" key={o.id} data-testid={`order-overdue-${o.id}`}>
                 <span className="followup-client">{o.client || '—'}</span>
                 <span className="followup-days">
-                  {o.number} · termin {o.dueDate}
+                  {o.number} · termin {formatDatePl(o.dueDate || '')}
                 </span>
                 <span className="spacer" />
                 <button className="btn btn-small btn-light" onClick={() => onEdit(o.id)}>
@@ -194,12 +201,13 @@ export default function OrdersView({
 
       <div className="tab-panel" key={etapFiltr} data-testid="orders-panel">
       {moje.length === 0 ? (
-        <div className="empty-state" data-testid="orders-empty">
-          <p>
+        <div className="empty" data-testid="orders-empty">
+          <Factory className="icon" />
+          <h2 className="empty-title">
             {orders.length
               ? 'Nie ma zleceń dla Twoich oddziałów.'
-              : 'Nie ma jeszcze żadnego zlecenia.'}
-          </p>
+              : 'Nie ma jeszcze żadnego zlecenia'}
+          </h2>
           <p className="muted">
             Zlecenie zakłada się z zaakceptowanej oferty — przycisk „Zleć do produkcji” w menu wiersza
             na liście ofert — albo od zera przyciskiem powyżej.
@@ -212,109 +220,121 @@ export default function OrdersView({
           )}
         </div>
       ) : (
-        <table className="table" data-testid="orders-table">
+        <div className="table-card">
+        <table className="table table-rows" data-testid="orders-table">
           <thead>
             <tr>
-              <th>Numer</th>
-              <th>Numer własny</th>
+              <th className="kol-zlecenie">Numer</th>
               <th>Klient</th>
-              <th>Termin</th>
-              <th>Etap</th>
-              <th>Postęp</th>
-              <th style={{ width: 190 }}></th>
+              <th className="kol-termin">Termin</th>
+              <th className="kol-etap">Etap</th>
+              <th className="kol-postep">Postęp</th>
+              <th className="th-actions kol-akcje">Akcje</th>
             </tr>
           </thead>
           <tbody data-testid="orders-body">
-            {widoczne.map((o) => {
-              const postep = orderProgress(o, stages);
-              const etap = leastAdvancedStage(o, stages);
-              const stan = orderStatus(o, stages);
-              const dni = doTerminu(o.dueDate, dzis);
-              return (
-                <tr key={o.id} data-testid={`order-row-${o.id}`} onDoubleClick={() => onEdit(o.id)}>
-                  <td className="mono">{o.number || '—'}</td>
-                  <td className="mono">{o.ownNumber || '—'}</td>
-                  <td>{o.client || '—'}</td>
-                  <td className={dni !== null && dni <= 0 && stan !== 'wydane' ? 'cennik-brak' : ''}>
-                    {o.dueDate || '—'}
-                    {dni !== null && stan !== 'wydane' && (
-                      <span className="muted">
-                        {' '}
-                        {dni < 0 ? `(${-dni} dni po)` : dni === 0 ? '(dziś)' : `(za ${dni} dni)`}
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    {stan === 'wstrzymane' ? (
-                      <span className="stage-dot-label">{OPISY_STATUSU.wstrzymane}</span>
-                    ) : (
-                      <span className="stage-dot-label">
-                        <span className="stage-dot" style={{ background: etap?.color || '#888' }} />
-                        {etap?.name || '—'}
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    <span className="progress-wrap" title={`${postep.zrobione} z ${postep.wszystkie}`}>
-                      <span className="progress-bar">
-                        <span className="progress-fill" style={{ width: `${postep.procent}%` }} />
-                      </span>
-                      <span className="muted">
-                        {postep.zrobione} z {postep.wszystkie}
-                      </span>
-                    </span>
-                  </td>
-                  <td>
-                    <div className="row-actions">
-                      <button
-                        className="btn btn-small btn-light"
-                        data-testid={`order-edit-${o.id}`}
-                        onClick={() => onEdit(o.id)}
-                      >
-                        <Pencil className="icon" />
-                        Otwórz
-                      </button>
-                      {canEdit && (
-                      <button
-                        className="btn btn-small btn-light"
-                        data-testid={`order-wz-${o.id}`}
-                        aria-label="Wystaw WZ"
-                        title="Wystaw dokument WZ na podstawie tego zlecenia"
-                        onClick={() => onIssueWz(o)}
-                      >
-                        <FileOutput className="icon" />
-                      </button>
-                      )}
-                      <button
-                        className="btn btn-small btn-light"
-                        data-testid={`order-print-${o.id}`}
-                        aria-label="Kartka na warsztat"
-                        title="Kartka na warsztat"
-                        onClick={() => onPrint(o)}
-                      >
-                        <Printer className="icon" />
-                      </button>
-                      {canEdit && (
-                      <button
-                        className="btn btn-small btn-danger"
-                        data-testid={`order-delete-${o.id}`}
-                        aria-label="Usuń zlecenie"
-                        title="Usuń zlecenie"
-                        onClick={() => onDelete(o)}
-                      >
-                        <Trash2 className="icon" />
-                      </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+            {widoczne.map((o, i) => (
+              <Wiersz key={o.id} order={o} kolejnosc={i} {...{ stages, dzis, canEdit, onEdit, onIssueWz, onPrint, onDelete }} />
+            ))}
+            {!widoczne.length && (
+              <tr>
+                <td colSpan={6} className="muted" style={{ textAlign: 'center', padding: 24 }}>
+                  {q.trim() ? `Brak wyników dla „${q.trim()}”.` : 'Na tym etapie nie ma teraz żadnego zlecenia.'}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
+        </div>
       )}
       </div>
       {events.length > 0 && <span hidden data-testid="orders-events-count">{events.length}</span>}
     </section>
+  );
+}
+
+interface WierszProps extends Pick<Props, 'stages' | 'canEdit' | 'onEdit' | 'onIssueWz' | 'onPrint' | 'onDelete'> {
+  order: ProductionOrder;
+  kolejnosc: number;
+  dzis: string;
+}
+
+function Wiersz({ order: o, kolejnosc, stages, dzis, canEdit, onEdit, onIssueWz, onPrint, onDelete }: WierszProps) {
+  const naKlawisz = useRowKeyboard({ onEnter: () => onEdit(o.id) });
+  const postep = orderProgress(o, stages);
+  const etap = leastAdvancedStage(o, stages);
+  const stan = orderStatus(o, stages);
+  const dni = doTerminu(o.dueDate, dzis);
+  const pilne = dni !== null && dni <= 0 && stan !== 'wydane';
+
+  return (
+    <tr
+      data-row
+      tabIndex={0}
+      style={{ ['--i' as string]: Math.min(kolejnosc, 12) }}
+      data-testid={`order-row-${o.id}`}
+      aria-label={`Zlecenie ${o.number || o.client}`}
+      onClick={(e) => isRowBackgroundClick(e) && e.currentTarget.focus()}
+      onDoubleClick={(e) => isRowBackgroundClick(e) && onEdit(o.id)}
+      onKeyDown={naKlawisz}
+    >
+      <td className="doc-number-cell">
+        {o.number || '—'}
+        {o.ownNumber && <span className="cell-sub" title="Numer własny">{o.ownNumber}</span>}
+      </td>
+      <td>{o.client || '—'}</td>
+      <td className={pilne ? 'cennik-brak nowrap num' : 'nowrap num'}>
+        {o.dueDate ? formatDatePl(o.dueDate) : '—'}
+        {dni !== null && stan !== 'wydane' && <span className="cell-sub">{opisTerminu(dni)}</span>}
+      </td>
+      <td>
+        {stan === 'wstrzymane' ? (
+          <span className="stage-dot-label">{OPISY_STATUSU.wstrzymane}</span>
+        ) : (
+          <span className="stage-dot-label">
+            <span className="stage-dot" style={{ background: etap?.color || 'var(--muted)' }} />
+            {etap?.name || '—'}
+          </span>
+        )}
+      </td>
+      <td>
+        <span className="progress-wrap" title={`${postep.zrobione} z ${postep.wszystkie}`}>
+          <span className="progress-bar">
+            <span className="progress-fill" style={{ transform: `scaleX(${postep.procent / 100})` }} />
+          </span>
+          <span className="muted num">
+            {postep.zrobione}/{postep.wszystkie}
+          </span>
+        </span>
+      </td>
+      <td>
+        <div className="row-actions">
+          <button className="btn btn-small btn-light" data-testid={`order-edit-${o.id}`} onClick={() => onEdit(o.id)}>
+            <Pencil className="icon" />
+            Otwórz
+          </button>
+          <PopMenu
+            testId={`order-more-${o.id}`}
+            label={`Więcej działań dla zlecenia ${o.number || o.client}`}
+            items={[
+              { key: 'print', label: 'Kartka na warsztat', ikona: <Printer className="icon" />, onPick: () => onPrint(o) },
+              ...(canEdit
+                ? [
+                    { key: 'wz', label: 'Wystaw WZ', ikona: <FileOutput className="icon" />, onPick: () => onIssueWz(o) },
+                    {
+                      key: 'delete',
+                      label: 'Usuń zlecenie',
+                      ikona: <Trash2 className="icon" />,
+                      separator: true,
+                      danger: true,
+                      onPick: () => onDelete(o)
+                    }
+                  ]
+                : [])
+            ]}
+          />
+        </div>
+      </td>
+    </tr>
   );
 }

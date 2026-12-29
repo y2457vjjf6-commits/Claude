@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, AskConfirm, Offer, OfferSpecRow, ProductionOrder, StageEvent, UserAccount, ViewName, WZDocument } from './types';
+import { AppState, AskConfirm, MailingLog, Offer, OfferSpecRow, ProductionOrder, StageEvent, UserAccount, ViewName, WZDocument } from './types';
 import { loadState, persistState, uid, DEFAULT_STATE } from './lib/storage';
 import { printDocument, savePdfDocument, emailDocument, buildPrintHtml } from './lib/printing';
 import { printOffer, savePdfOffer, emailOffer } from './lib/offerActions';
@@ -28,13 +28,17 @@ import Sidebar from './components/Sidebar';
 import Toast, { ToastState } from './components/Toast';
 import ConfirmDialog, { ConfirmRequest } from './components/ConfirmDialog';
 import PreviewModal from './components/PreviewModal';
+import MailingView, { PUSTY_SZKIC, SzkicWysylki } from './views/MailingView';
+import BackToTop from './components/BackToTop';
+import { DaneRaportu, opiszWynik, Postep, przeprowadzWysylke, wyslijRaport, Wysylka } from './lib/mailing';
+import { paletaZUstawien } from './lib/palety';
 import MeasurementImport from './components/MeasurementImport';
 import CommandPalette from './components/CommandPalette';
 import DocumentsView from './views/DocumentsView';
 import EditorView from './views/EditorView';
 import ContractorsView from './views/ContractorsView';
 import PricesView from './views/PricesView';
-import SettingsView from './views/SettingsView';
+import SettingsView, { ZakladkaUstawien } from './views/SettingsView';
 
 export default function App() {
   const [state, setState] = useState<AppState | null>(null);
@@ -64,6 +68,14 @@ export default function App() {
   // Kto jest zalogowany. Tylko w pamięci — zamknięcie programu wylogowuje,
   // bo „zostaw mnie zalogowanego" na wspólnym komputerze znosi sens haseł.
   const [zalogowany, setZalogowany] = useState<UserAccount | null>(null);
+  // Wysyłka masowa żyje tutaj, a nie w swoim widoku: trwa minuty, a w tym
+  // czasie ktoś musi móc zajrzeć do oferty i niczego przy tym nie przerwać.
+  const [szkicWysylki, setSzkicWysylki] = useState<SzkicWysylki>(PUSTY_SZKIC);
+  const [postepWysylki, setPostepWysylki] = useState<Postep | null>(null);
+  const wysylkaTrwa = useRef(false);
+  const wysylkaPrzerwana = useRef(false);
+  const [zakladkaUstawien, setZakladkaUstawien] = useState<ZakladkaUstawien | undefined>();
+  const trescRef = useRef<HTMLElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Zapis zlecenia bywa wołany z opóźnieniem (autozapis) — musi sięgnąć po
   // dane aktualne w chwili zapisu, a nie te sprzed półtorej sekundy.
@@ -143,7 +155,8 @@ export default function App() {
   useEffect(() => {
     const theme = state?.settings.theme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = theme;
-  }, [state?.settings.theme]);
+    document.documentElement.dataset.paleta = paletaZUstawien(state?.settings.palette);
+  }, [state?.settings.theme, state?.settings.palette]);
 
   const markOffer = useCallback(async (offer: Offer, patch: Partial<Offer>) => {
     setState((biezacy) => {
@@ -305,8 +318,8 @@ export default function App() {
   // dopiero wtedy, gdy ktoś założy pierwsze konto.
   const widokDozwolony = (v: ViewName): boolean => {
     if (!zalogowany) return true;
-    if (v === 'offers' || v === 'offerEdit') return wolno(zalogowany, 'oferty');
-    if (v === 'list' || v === 'edit' || v === 'contractors') return wolno(zalogowany, 'dokumenty');
+    if (v === 'offers' || v === 'offerEdit' || v === 'configurator') return wolno(zalogowany, 'oferty');
+    if (v === 'list' || v === 'edit' || v === 'contractors' || v === 'mailing') return wolno(zalogowany, 'dokumenty');
     if (v === 'prices') return wolno(zalogowany, 'cennik');
     if (v === 'reports') return wolno(zalogowany, 'zestawienia');
     if (v === 'settings') return wolno(zalogowany, 'ustawienia');
@@ -403,6 +416,62 @@ export default function App() {
     }
   };
 
+  /** Raport z wysyłki na główny adres firmy; zwraca dopisek do dymka. */
+  const potwierdzPaczke = async (
+    co: string,
+    raport: Pick<DaneRaportu, 'sent' | 'failed' | 'skipped'>
+  ): Promise<{ tekst: string; blad: boolean }> => {
+    const p = await wyslijRaport(
+      { co, at: new Date().toISOString(), by: zalogowany?.name, ...raport },
+      state.settings
+    );
+    return p.ok
+      ? { tekst: ` Potwierdzenie poszło na ${p.to}.`, blad: false }
+      : { tekst: ` Potwierdzenia nie wysłano: ${p.error}`, blad: true };
+  };
+
+  /** Wysyłka masowa od kliknięcia do wpisu w historii. */
+  const wyslijMasowo = async (w: Wysylka): Promise<MailingLog | null> => {
+    if (wysylkaTrwa.current) return null;
+    wysylkaTrwa.current = true;
+    wysylkaPrzerwana.current = false;
+    setPostepWysylki({ zrobione: 0, wszystkie: w.osoby.length, teraz: w.osoby[0]?.name || '' });
+    try {
+      const log = await przeprowadzWysylke(w, state.settings, {
+        by: zalogowany?.name,
+        naPostep: setPostepWysylki,
+        przerwane: () => wysylkaPrzerwana.current
+      });
+      // Dane mogły się zmienić w trakcie — dopisujemy do bieżących
+      const teraz = stateRef.current || state;
+      await persist({ ...teraz, mailings: [log, ...(teraz.mailings || [])] });
+      const { tekst, blad } = opiszWynik(log);
+      toast(tekst, blad);
+      return log;
+    } finally {
+      wysylkaTrwa.current = false;
+      setPostepWysylki(null);
+    }
+  };
+
+  const ponowRaport = async (log: MailingLog) => {
+    const confirmation = await wyslijRaport({ ...log, co: 'Wysyłka masowa' }, state.settings);
+    const teraz = stateRef.current || state;
+    await persist({
+      ...teraz,
+      mailings: (teraz.mailings || []).map((m) => (m.id === log.id ? { ...m, confirmation } : m))
+    });
+    toast(
+      confirmation.ok ? `Raport wysłany na ${confirmation.to}.` : `Raport nie doszedł: ${confirmation.error}`,
+      !confirmation.ok
+    );
+  };
+
+  const doUstawienPoczty = () => {
+    setZakladkaUstawien('poczta');
+    setView('settings');
+  };
+
   const emailManyDocuments = async (docs: WZDocument[]) => {
     const adresaci = docs.map((d) => d.contractor?.email).filter(Boolean);
     const potwierdzone = await emailConfirm(
@@ -417,7 +486,8 @@ export default function App() {
       (d) => markDocument(d, { emailedAt: new Date().toISOString(), emailedTo: d.contractor?.email || '' })
     );
     const { tekst, blad } = opiszWysylke(wynik);
-    toast(tekst, blad);
+    const potwierdzenie = await potwierdzPaczke('Dokumenty WZ', wynik.raport);
+    toast(tekst + potwierdzenie.tekst, blad || potwierdzenie.blad);
   };
 
   const deleteManyDocuments = async (docs: WZDocument[]) => {
@@ -464,7 +534,8 @@ export default function App() {
         })
     );
     const { tekst, blad } = opiszWysylke(wynik);
-    toast(tekst, blad);
+    const potwierdzenie = await potwierdzPaczke('Oferty cenowe', wynik.raport);
+    toast(tekst + potwierdzenie.tekst, blad || potwierdzenie.blad);
   };
 
   const deleteManyOffers = async (oferty: Offer[]) => {
@@ -503,22 +574,29 @@ export default function App() {
 
   return (
     <div className="app-shell" data-testid="app-shell">
+      <a className="skip-link" href="#tresc" onClick={(e) => { e.preventDefault(); trescRef.current?.focus(); }}>
+        Przejdź do treści
+      </a>
       <Sidebar
         view={view}
         theme={state.settings.theme}
         offersAwaiting={offersAwaitingReply(state.offers, parseNumber(state.settings.offerFollowUpDays)).length}
         ordersOverdue={overdueOrders(state.orders || [], state.settings.stages, todayStr()).length}
+        mailingProgress={postepWysylki ? `${postepWysylki.zrobione}/${postepWysylki.wszystkie}` : ''}
         user={zalogowany}
         onLogout={() => {
           setZalogowany(null);
           setView('list');
         }}
-        onNavigate={(v) => setView(v)}
+        onNavigate={(v) => {
+          setZakladkaUstawien(undefined);
+          setView(v);
+        }}
         onNewDoc={() => openEditor(null)}
         onNewOffer={() => openOfferEditor(null)}
         onToggleTheme={toggleTheme}
       />
-      <main className="content">
+      <main className="content" id="tresc" tabIndex={-1} ref={trescRef}>
         <div className="view-swap" key={widok}>
         {widok === 'list' && (
           <DocumentsView
@@ -561,7 +639,23 @@ export default function App() {
           />
         )}
         {widok === 'contractors' && (
-          <ContractorsView state={state} onPersist={persist} toast={toast} />
+          <ContractorsView state={state} onPersist={persist} toast={toast} onMailing={() => setView('mailing')} />
+        )}
+        {widok === 'mailing' && (
+          <MailingView
+            state={state}
+            szkic={szkicWysylki}
+            onSzkic={setSzkicWysylki}
+            postep={postepWysylki}
+            onSend={wyslijMasowo}
+            onStop={() => {
+              wysylkaPrzerwana.current = true;
+            }}
+            onRetryConfirmation={ponowRaport}
+            onOpenMailSettings={doUstawienPoczty}
+            toast={toast}
+            askConfirm={askConfirm}
+          />
         )}
         {widok === 'prices' && <PricesView state={state} />}
         {widok === 'offers' && (
@@ -678,9 +772,11 @@ export default function App() {
             onPersist={persist}
             toast={toast}
             askConfirm={askConfirm}
+            startTab={zakladkaUstawien}
           />
         )}
         </div>
+        <BackToTop kontener={trescRef} />
       </main>
       {paletaOtwarta && (
         <CommandPalette

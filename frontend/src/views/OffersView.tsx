@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Offer } from '../types';
 import { formatDatePl } from '../lib/printing';
+import { pasujeFraza } from '../lib/search';
 import DocState from '../components/DocState';
 import StatusMenu from '../components/StatusMenu';
 import SortableTh from '../components/SortableTh';
@@ -87,7 +88,7 @@ export default function OffersView(props: Props) {
         OFFER_STATUS_LABELS[o.status],
         ...o.groups.flatMap((g) => g.items.flatMap((it) => [it.name, it.material]))
       ];
-      return pola.some((v) => String(v || '').toLowerCase().includes(query));
+      return pasujeFraza([o.number, o.clientEmail, ...pola], query);
     });
     return sortRows(pasujace, sort, wartoscKolumny);
   }, [offers, query, filtr, sort]);
@@ -124,6 +125,7 @@ export default function OffersView(props: Props) {
       </header>
 
       {anyOffers && (
+        <>
         <div className="toolbar">
           <div className="search-wrap">
             <Search className="icon" />
@@ -136,21 +138,6 @@ export default function OffersView(props: Props) {
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          <div className="chips" role="group" aria-label="Filtr statusu">
-            {filtry.map((f) => (
-              <button
-                key={f}
-                type="button"
-                className={'chip' + (filtr === f ? ' active' : '')}
-                data-testid={`filter-${f}`}
-                aria-pressed={filtr === f}
-                onClick={() => setFiltr(f)}
-              >
-                {f === 'wszystkie' ? 'Wszystkie' : OFFER_STATUS_LABELS[f]}
-                <span className="chip-count">{licznik(f)}</span>
-              </button>
-            ))}
-          </div>
           <span className="spacer" />
           <button className="btn btn-light" data-testid="import-measurement-btn" onClick={onImport}>
             <MailOpen className="icon" />
@@ -161,6 +148,22 @@ export default function OffersView(props: Props) {
             Nowa oferta
           </button>
         </div>
+        <div className="chips" role="group" aria-label="Filtr statusu">
+          {filtry.map((f) => (
+            <button
+              key={f}
+              type="button"
+              className={'chip' + (filtr === f ? ' active' : '')}
+              data-testid={`filter-${f}`}
+              aria-pressed={filtr === f}
+              onClick={() => setFiltr(f)}
+            >
+              {f === 'wszystkie' ? 'Wszystkie' : OFFER_STATUS_LABELS[f]}
+              <span className="chip-count">{licznik(f)}</span>
+            </button>
+          ))}
+        </div>
+        </>
       )}
 
       {przypomnienia.length > 0 && (

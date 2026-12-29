@@ -1,7 +1,9 @@
 import { ReactElement } from 'react';
-import { FileText, Handshake, Settings2, Plus, Sun, Moon, BarChart3, FileSpreadsheet, Table2, Factory, LogOut
+import { FileText, Handshake, Settings2, Plus, Sun, Moon, BarChart3, FileSpreadsheet, Table2, Factory, LogOut,
+  SlidersHorizontal, Send
 } from 'lucide-react';
 import { ViewName, UserAccount } from '../types';
+import SlatMark from './SlatMark';
 import { OPISY_STANOWISK, wolno } from '../lib/auth';
 
 interface Props {
@@ -10,6 +12,8 @@ interface Props {
   offersAwaiting: number;
   /** Ile zleceń jest po terminie albo kończy się dziś */
   ordersOverdue: number;
+  /** Postęp trwającej wysyłki masowej, np. „3/12"; pusty = nic się nie wysyła */
+  mailingProgress: string;
   /** Zalogowana osoba; null = program bez kont, wszystko widoczne */
   user: UserAccount | null;
   onLogout: () => void;
@@ -18,27 +22,6 @@ interface Props {
   onNewDoc: () => void;
   onNewOffer: () => void;
   onToggleTheme: () => void;
-}
-
-function Monogram() {
-  return (
-    <svg className="lr-mark" viewBox="0 0 48 48" aria-hidden="true">
-      <rect x="0" y="0" width="48" height="48" rx="12" fill="var(--accent-solid)" />
-      <text
-        x="24"
-        y="32"
-        textAnchor="middle"
-        fontFamily="'Archivo Variable', sans-serif"
-        fontWeight="700"
-        fontStretch="112%"
-        fontSize="21"
-        letterSpacing="0.5"
-        fill="var(--accent-fg)"
-      >
-        LR
-      </text>
-    </svg>
-  );
 }
 
 export default function Sidebar({
@@ -50,6 +33,7 @@ export default function Sidebar({
   onNewOffer,
   offersAwaiting,
   ordersOverdue,
+  mailingProgress,
   user,
   onLogout
 }: Props) {
@@ -60,8 +44,8 @@ export default function Sidebar({
   // zakładek, w które i tak nie wejdzie — pusta zakładka myli bardziej niż jej brak.
   const widoczna = (key: ViewName): boolean => {
     if (!user) return true;
-    if (key === 'offers') return wolno(user, 'oferty');
-    if (key === 'list' || key === 'contractors') return wolno(user, 'dokumenty');
+    if (key === 'offers' || key === 'configurator') return wolno(user, 'oferty');
+    if (key === 'list' || key === 'contractors' || key === 'mailing') return wolno(user, 'dokumenty');
     if (key === 'prices') return wolno(user, 'cennik');
     if (key === 'reports') return wolno(user, 'zestawienia');
     if (key === 'settings') return wolno(user, 'ustawienia');
@@ -71,8 +55,10 @@ export default function Sidebar({
   const navItems: { key: ViewName; label: string; icon: ReactElement }[] = [
     { key: 'list', label: 'Dokumenty WZ', icon: <FileText className="icon" /> },
     { key: 'offers', label: 'Oferty cenowe', icon: <FileSpreadsheet className="icon" /> },
+    { key: 'configurator', label: 'Konfigurator', icon: <SlidersHorizontal className="icon" /> },
     { key: 'orders', label: 'Zlecenia', icon: <Factory className="icon" /> },
     { key: 'contractors', label: 'Kontrahenci', icon: <Handshake className="icon" /> },
+    { key: 'mailing', label: 'Wysyłka masowa', icon: <Send className="icon" /> },
     { key: 'prices', label: 'Cennik', icon: <Table2 className="icon" /> },
     { key: 'reports', label: 'Zestawienia', icon: <BarChart3 className="icon" /> },
     { key: 'settings', label: 'Ustawienia', icon: <Settings2 className="icon" /> }
@@ -93,7 +79,7 @@ export default function Sidebar({
   return (
     <aside className="sidebar" data-testid="sidebar">
       <div className="brand">
-        <Monogram />
+        <SlatMark />
         <div className="brand-text">
           <div className="brand-logo">LECHROL</div>
           <div className="brand-sub">Oferty i produkcja</div>
@@ -107,6 +93,7 @@ export default function Sidebar({
             key={item.key}
             className={'nav-btn' + (rodzic(view) === item.key ? ' active' : '')}
             data-testid={`nav-${item.key}`}
+            aria-current={rodzic(view) === item.key ? 'page' : undefined}
             onClick={() => onNavigate(item.key)}
           >
             {item.icon}
@@ -114,6 +101,11 @@ export default function Sidebar({
             {item.key === 'orders' && ordersOverdue > 0 && (
               <span className="nav-badge" data-testid="nav-orders-badge" title="Zlecenia po terminie albo na dziś">
                 {ordersOverdue}
+              </span>
+            )}
+            {item.key === 'mailing' && mailingProgress && (
+              <span className="nav-badge nav-badge-live" data-testid="nav-mailing-badge" title="Trwa wysyłka masowa">
+                {mailingProgress}
               </span>
             )}
             {item.key === 'offers' && offersAwaiting > 0 && (

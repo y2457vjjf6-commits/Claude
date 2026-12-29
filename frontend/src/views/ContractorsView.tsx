@@ -1,16 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
-import { Search, Plus, Pencil, Trash2, Save, Handshake, X } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, Save, Handshake, X, Send } from 'lucide-react';
 import { AppState, Contractor, Employee } from '../types';
 import SortableTh from '../components/SortableTh';
 import { nextSort, sortRows, SortState } from '../lib/listing';
 import { isRowBackgroundClick, useRowKeyboard } from '../hooks/useRowKeyboard';
 import { contractorCode } from '../lib/numbering';
 import { uid } from '../lib/storage';
+import { todayStr } from '../lib/dates';
+import { pasujeFraza } from '../lib/search';
+import CopyButton from '../components/CopyButton';
 
 interface Props {
   state: AppState;
   onPersist: (next: AppState) => Promise<void>;
   toast: (msg: string, isError?: boolean, action?: { label: string; run: () => void }) => void;
+  /** Przejście do wysyłki masowej */
+  onMailing?: () => void;
 }
 
 /** Wartość kolumny do sortowania. */
@@ -29,7 +34,7 @@ function wartosc(c: Contractor, key: string): unknown {
   }
 }
 
-export default function ContractorsView({ state, onPersist, toast }: Props) {
+export default function ContractorsView({ state, onPersist, toast, onMailing }: Props) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<SortState>({ key: 'firma', dir: 'asc' });
   // zawsze świeży stan — potrzebny przy cofaniu usunięcia
@@ -37,14 +42,14 @@ export default function ContractorsView({ state, onPersist, toast }: Props) {
   stateRef.current = state;
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', nip: '', address: '', email: '', code: '' });
+  const [form, setForm] = useState({
+    name: '', nip: '', address: '', email: '', code: '', consent: false, consentSource: '', noMailing: false
+  });
   const [employees, setEmployees] = useState<Employee[]>([]);
 
   const query = q.trim().toLowerCase();
   const list = useMemo(() => {
-    const znalezieni = state.contractors.filter(
-      (c) => !query || [c.name, c.nip, c.address, c.email].some((v) => String(v || '').toLowerCase().includes(query))
-    );
+    const znalezieni = state.contractors.filter((c) => pasujeFraza([c.name, c.nip, c.address, c.email], query));
     return sortRows(znalezieni, sort, wartosc);
   }, [state.contractors, query, sort]);
   const sortuj = (key: string) => setSort((s) => nextSort(s, key, false));
@@ -54,7 +59,8 @@ export default function ContractorsView({ state, onPersist, toast }: Props) {
 
   const openForm = (c: Contractor | null) => {
     setEditingId(c?.id || null);
-    setForm({ name: c?.name || '', nip: c?.nip || '', address: c?.address || '', email: c?.email || '', code: c?.code || '' });
+    setForm({ name: c?.name || '', nip: c?.nip || '', address: c?.address || '', email: c?.email || '', code: c?.code || '',
+      consent: !!c?.marketingConsent, consentSource: c?.marketingConsent?.source || '', noMailing: !!c?.noMailing });
     setEmployees(c?.employees ? c.employees.map((e) => ({ ...e })) : []);
     setFormOpen(true);
   };
@@ -73,8 +79,21 @@ export default function ContractorsView({ state, onPersist, toast }: Props) {
       code: form.code.trim().toUpperCase(),
       employees: employees
         .map((e) => ({ ...e, name: e.name.trim(), role: (e.role || '').trim(), phone: (e.phone || '').trim() }))
-        .filter((e) => e.name)
+        .filter((e) => e.name),
+      // Data zgody zostaje pierwotna: to ona jest dowodem, a nie dzień,
+      // w którym ktoś poprawił w kartotece adres.
+      marketingConsent: form.consent
+        ? {
+            at: state.contractors.find((c) => c.id === editingId)?.marketingConsent?.at || todayStr(),
+            source: form.consentSource.trim()
+          }
+        : undefined,
+      noMailing: form.noMailing || undefined
     };
+    if (form.consent && !form.consentSource.trim()) {
+      toast('Wpisz, skąd jest zgoda na wiadomości handlowe, np. „formularz z 12.03”.', true);
+      return;
+    }
     const next = structuredClone(state);
     const existing = editingId ? next.contractors.find((c) => c.id === editingId) : null;
     if (existing) Object.assign(existing, data);
@@ -131,7 +150,13 @@ export default function ContractorsView({ state, onPersist, toast }: Props) {
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
-        <span className="spacer" style={{ flex: 1 }} />
+        <span className="spacer" />
+        {onMailing && anyContractors && (
+          <button className="btn btn-light" data-testid="contractors-mailing-btn" onClick={onMailing}>
+            <Send className="icon" />
+            Napisz do wielu
+          </button>
+        )}
         <button className="btn btn-primary" data-testid="new-contractor-btn" onClick={() => openForm(null)}>
           <Plus className="icon" />
           Dodaj kontrahenta
@@ -146,9 +171,9 @@ export default function ContractorsView({ state, onPersist, toast }: Props) {
                 <SortableTh label="Firma / Imię" sortKey="firma" sort={sort} onSort={sortuj} />
                 <SortableTh label="NIP" sortKey="nip" sort={sort} onSort={sortuj} style={{ width: 150 }} />
                 <SortableTh label="Adres" sortKey="adres" sort={sort} onSort={sortuj} />
-                <SortableTh label="E-mail" sortKey="email" sort={sort} onSort={sortuj} style={{ width: 210 }} />
+                <SortableTh label="E-mail" sortKey="email" sort={sort} onSort={sortuj} style={{ width: 250 }} />
                 <SortableTh label="Kod" sortKey="kod" sort={sort} onSort={sortuj} style={{ width: 84 }} />
-                <th className="th-actions" style={{ width: 170 }}>Akcje</th>
+                <th className="th-actions" style={{ width: 150 }}>Akcje</th>
               </tr>
             </thead>
             <tbody>
@@ -212,6 +237,37 @@ export default function ContractorsView({ state, onPersist, toast }: Props) {
                 value={form.code}
                 onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
               />
+            </label>
+          </div>
+          <div className="consent-block">
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                data-testid="cf-consent"
+                checked={form.consent}
+                onChange={(e) => setForm({ ...form, consent: e.target.checked })}
+              />
+              Zgoda na wiadomości handlowe e-mailem
+            </label>
+            {form.consent && (
+              <input
+                type="text"
+                className="input"
+                data-testid="cf-consent-source"
+                aria-label="Skąd jest zgoda"
+                placeholder="skąd jest zgoda, np. formularz na targach 12.03"
+                value={form.consentSource}
+                onChange={(e) => setForm({ ...form, consentSource: e.target.value })}
+              />
+            )}
+            <label className="checkbox-field">
+              <input
+                type="checkbox"
+                data-testid="cf-no-mailing"
+                checked={form.noMailing}
+                onChange={(e) => setForm({ ...form, noMailing: e.target.checked })}
+              />
+              Nie wysyłać wiadomości masowych (poprosił o to)
             </label>
           </div>
           <div className="employees-block">
@@ -321,9 +377,15 @@ function ContractorRow({ contractor: c, kolejnosc, onOpen, onDelete }: RowProps)
       onKeyDown={naKlawisz}
     >
       <td>{c.name}</td>
-      <td className="num">{c.nip}</td>
+      <td className="num nowrap">
+        {c.nip}
+        {c.nip && <CopyButton tekst={c.nip} co="NIP" testId={`copy-nip-${c.id}`} />}
+      </td>
       <td>{c.address}</td>
-      <td>{c.email}</td>
+      <td className="cell-email">
+        <span title={c.email}>{c.email}</span>
+        {c.email && <CopyButton tekst={c.email} co="e-mail" testId={`copy-email-${c.id}`} />}
+      </td>
       <td className="num">{c.code || contractorCode(c.name)}</td>
       <td>
         <div className="row-actions">

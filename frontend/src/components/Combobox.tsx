@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
+import { pasujeFraza } from '../lib/search';
 
 export interface ComboItem {
   id: string;
@@ -31,9 +32,8 @@ export default function Combobox({ items, value, onPick, placeholder, testId, la
   const poleRef = useRef<HTMLInputElement>(null);
 
   const znalezione = useMemo(() => {
-    const q = szukaj.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((i) => (i.search || `${i.label} ${i.sub || ''}`).toLowerCase().includes(q));
+    if (!szukaj.trim()) return items;
+    return items.filter((i) => pasujeFraza([i.search || `${i.label} ${i.sub || ''}`], szukaj));
   }, [items, szukaj]);
 
   useEffect(() => {

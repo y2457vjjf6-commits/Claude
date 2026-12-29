@@ -8,6 +8,9 @@ contextBridge.exposeInMainWorld('wzApi', {
   savePdf: (suggestedName, folder) => ipcRenderer.invoke('doc:savePdf', suggestedName, folder),
   chooseFolder: (tytul) => ipcRenderer.invoke('folder:choose', tytul),
   sendEmail: (payload) => ipcRenderer.invoke('doc:email', payload),
+  // Wiadomości bez dokumentu PDF: wysyłka masowa i raport na adres firmy
+  sendMail: (payload) => ipcRenderer.invoke('mail:send', payload),
+  pickAttachments: () => ipcRenderer.invoke('mail:pickFiles'),
   testEmail: (smtp) => ipcRenderer.invoke('doc:testEmail', smtp),
   // Skrzynka odbiorcza: dane logowania idą przy każdym wywołaniu, bo proces
   // główny nie trzyma ustawień — stan aplikacji żyje po stronie okna.

@@ -56,6 +56,8 @@ wszystkie dane zapisywane są lokalnie na komputerze.
 - **Konfigurator produktów** — osłona składana krok po kroku z podglądem okna
   i ceną z cennika na żywo, zestaw kilku okien i oferta jednym przyciskiem
   ([docs/konfigurator.md](docs/konfigurator.md)).
+- **Sprawdzanie cen ofert** — lista zapisanych ofert, w których cena różni się
+  od cennika ([docs/ceny-ofert.md](docs/ceny-ofert.md)).
 - **Wysyłka masowa** — jedna wiadomość do wielu firm, każda osobno, a po
   wszystkim potwierdzenie z listą na główny adres firmy
   ([docs/wysylka-masowa.md](docs/wysylka-masowa.md)).

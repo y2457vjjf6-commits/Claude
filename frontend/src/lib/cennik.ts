@@ -262,7 +262,7 @@ export const CENNIK: PriceTable[] = zbuduj();
 /** Tabele do wyceny: wbudowane plus te, które ktoś wkleił sam. Własne idą
  *  pierwsze, żeby dało się nadpisać cennik producenta bez ruszania kodu. */
 export function priceTablesFor(wlasne: PriceTable[] | undefined): PriceTable[] {
-  return [...(wlasne || []), ...CENNIK];
+  return wlasne?.length ? [...wlasne, ...CENNIK] : CENNIK;
 }
 
 /** Kategorie i produkty do przeglądania cennika w programie. */

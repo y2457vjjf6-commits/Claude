@@ -28,6 +28,7 @@ import Sidebar from './components/Sidebar';
 import Toast, { ToastState } from './components/Toast';
 import ConfirmDialog, { ConfirmRequest } from './components/ConfirmDialog';
 import PreviewModal from './components/PreviewModal';
+import PriceCheckView from './views/PriceCheckView';
 import ConfiguratorView, { PUSTY_ZESTAW, SzkicKonfiguratora } from './views/ConfiguratorView';
 import MailingView, { PUSTY_SZKIC, SzkicWysylki } from './views/MailingView';
 import BackToTop from './components/BackToTop';
@@ -44,6 +45,10 @@ import SettingsView, { ZakladkaUstawien } from './views/SettingsView';
 export default function App() {
   const [state, setState] = useState<AppState | null>(null);
   const [view, setView] = useState<ViewName>('list');
+  // Oferta otwarta ze sprawdzania cen wraca na tę listę, żeby dało się
+  // poprawić kolejną bez szukania jej od nowa
+  const [powrotZOferty, setPowrotZOferty] = useState<'offers' | 'offerPrices'>('offers');
+  const [cenyReczne, setCenyReczne] = useState(false);
   const [editingDocId, setEditingDocId] = useState<string | null>(null);
   const [toastState, setToastState] = useState<ToastState | null>(null);
   const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
@@ -173,7 +178,8 @@ export default function App() {
     });
   }, []);
 
-  const openOfferEditor = useCallback((id: string | null) => {
+  const openOfferEditor = useCallback((id: string | null, skad: 'offers' | 'offerPrices' = 'offers') => {
+    setPowrotZOferty(skad);
     setOfferPrefill(null);
     setEditingOfferId(id);
     setView('offerEdit');
@@ -275,6 +281,7 @@ export default function App() {
    *  Nic nie zapisujemy od razu — dopóki użytkownik nie kliknie „Zapisz",
    *  w danych jest tylko oferta źródłowa, nietknięta. */
   const copyOfferToNew = useCallback((zrodlo: Offer) => {
+    setPowrotZOferty('offers');
     setOfferPrefill(duplicateOffer(zrodlo, todayStr()));
     setOfferPrefillSeq((n) => n + 1);
     setEditingOfferId(null);
@@ -282,6 +289,7 @@ export default function App() {
   }, []);
 
   const szkicZPomiaru = useCallback((szkic: Offer) => {
+    setPowrotZOferty('offers');
     setOfferPrefill(szkic);
     setOfferPrefillSeq((n) => n + 1);
     setEditingOfferId(null);
@@ -306,7 +314,7 @@ export default function App() {
         ev.preventDefault();
         // Ctrl+N zakłada to, co pasuje do miejsca, w którym jesteś
         if (!wolno(uzytkownikRef.current, 'oferty') && !wolno(uzytkownikRef.current, 'dokumenty')) return;
-        if (view === 'offers' || view === 'offerEdit') openOfferEditor(null);
+        if (view === 'offers' || view === 'offerEdit' || view === 'offerPrices') openOfferEditor(null);
         else openEditor(null);
       }
     };
@@ -321,7 +329,7 @@ export default function App() {
   // dopiero wtedy, gdy ktoś założy pierwsze konto.
   const widokDozwolony = (v: ViewName): boolean => {
     if (!zalogowany) return true;
-    if (v === 'offers' || v === 'offerEdit' || v === 'configurator') return wolno(zalogowany, 'oferty');
+    if (v === 'offers' || v === 'offerEdit' || v === 'offerPrices' || v === 'configurator') return wolno(zalogowany, 'oferty');
     if (v === 'list' || v === 'edit' || v === 'contractors' || v === 'mailing') return wolno(zalogowany, 'dokumenty');
     if (v === 'prices') return wolno(zalogowany, 'cennik');
     if (v === 'reports') return wolno(zalogowany, 'zestawienia');
@@ -375,7 +383,7 @@ export default function App() {
     const kopia = structuredClone(offer);
     const next = { ...state, offers: state.offers.filter((o) => o.id !== offer.id) };
     await persist(next);
-    if (backToList) setView('offers');
+    if (backToList) setView(powrotZOferty);
     toast(`Usunięto ofertę dla „${kopia.client}”.`, false, {
       label: 'Cofnij',
       run: () =>
@@ -672,6 +680,16 @@ export default function App() {
           />
         )}
         {widok === 'prices' && <PricesView state={state} />}
+        {widok === 'offerPrices' && (
+          <PriceCheckView
+            offers={state.offers}
+            wlasne={state.priceTables}
+            reczne={cenyReczne}
+            onReczne={setCenyReczne}
+            onOpen={(id) => openOfferEditor(id, 'offerPrices')}
+            onBack={() => setView('offers')}
+          />
+        )}
         {widok === 'offers' && (
           <OffersView
             offers={state.offers}
@@ -681,6 +699,7 @@ export default function App() {
             onEdit={(id) => openOfferEditor(id)}
             onNewOffer={() => openOfferEditor(null)}
             onImport={() => setImportPomiaru(true)}
+            onCheckPrices={() => setView('offerPrices')}
             onCopy={copyOfferToNew}
             onProduce={orderFromOfferFn}
             onPreview={(offer, lista) => setPreviewOffer({ lista, idx: lista.indexOf(offer) })}
@@ -716,7 +735,7 @@ export default function App() {
             onSpecClipboard={setSchowekSpec}
             onPersist={persist}
             onSaved={(id) => setEditingOfferId(id)}
-            onBack={() => setView('offers')}
+            onBack={() => setView(powrotZOferty)}
             onDelete={(offer) => deleteOffer(offer, true)}
             onIssueWz={issueWzFromOffer}
             onProduce={orderFromOfferFn}

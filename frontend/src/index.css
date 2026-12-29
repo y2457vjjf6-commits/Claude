@@ -4569,3 +4569,61 @@ fieldset.field > legend {
   .kol-nip { width: 112px; }
   .kol-email { width: 172px; }
 }
+
+/* ----------------------------------------- ceny inne niż w cenniku */
+
+.ceny-opis {
+  max-width: 76ch;
+  margin: 0;
+}
+
+.ceny-glowka {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+  flex-wrap: wrap;
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
+}
+
+.ceny-glowka .spacer {
+  flex: 1;
+}
+
+.ceny-klient {
+  margin: 0;
+  font-size: var(--text-md, 1rem);
+  font-weight: 600;
+}
+
+.ceny-dane,
+.ceny-suma {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.ceny-lp {
+  width: 56px;
+}
+
+.ceny-szczegol {
+  display: block;
+  font-size: var(--text-sm);
+}
+
+.table.ceny-tabela th.th-num {
+  text-align: right;
+}
+
+.table.ceny-tabela td {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+/* Trzy przyciski obok wyszukiwarki: w najmniejszym oknie to pole wyszukiwania
+   się zwęża, a nie „Nowa oferta” spada do drugiego wiersza */
+@media (max-width: 1040px) {
+  .toolbar-gesty .search-wrap {
+    flex-basis: 190px;
+  }
+}

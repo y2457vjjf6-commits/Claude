@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Search, Plus, Eye, Pencil, Mail, Trash2, FileSpreadsheet, FileOutput, BellRing, Printer, FileDown, ChevronDown,
-  Copy, Factory, MailOpen
+  Copy, Factory, ListChecks, MailOpen
 } from 'lucide-react';
 import { Offer } from '../types';
 import { formatDatePl } from '../lib/printing';
@@ -30,6 +30,8 @@ interface Props {
   onNewOffer: () => void;
   /** Wczytanie pomiaru z wiadomości i założenie z niego szkicu oferty */
   onImport: () => void;
+  /** Lista ofert, w których cena różni się od cennika */
+  onCheckPrices: () => void;
   onPreview: (offer: Offer, lista: Offer[]) => void;
   onPrint: (offer: Offer) => void;
   onPdf: (offer: Offer) => void;
@@ -126,7 +128,7 @@ export default function OffersView(props: Props) {
 
       {anyOffers && (
         <>
-        <div className="toolbar">
+        <div className="toolbar toolbar-gesty">
           <div className="search-wrap">
             <Search className="icon" />
             <input
@@ -139,6 +141,10 @@ export default function OffersView(props: Props) {
             />
           </div>
           <span className="spacer" />
+          <button className="btn btn-light" data-testid="check-prices-btn" onClick={props.onCheckPrices}>
+            <ListChecks className="icon" />
+            Sprawdź ceny
+          </button>
           <button className="btn btn-light" data-testid="import-measurement-btn" onClick={onImport}>
             <MailOpen className="icon" />
             Pomiar z poczty

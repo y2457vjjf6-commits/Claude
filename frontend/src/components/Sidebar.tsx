@@ -38,7 +38,7 @@ export default function Sidebar({
   onLogout
 }: Props) {
   // W zakładce ofert główny przycisk zakłada ofertę, nie WZ
-  const wOfertach = view === 'offers' || view === 'offerEdit';
+  const wOfertach = view === 'offers' || view === 'offerEdit' || view === 'offerPrices';
 
   // Stanowisko decyduje, co w ogóle widać w menu: warsztatowi nie pokazujemy
   // zakładek, w które i tak nie wejdzie — pusta zakładka myli bardziej niż jej brak.
@@ -69,7 +69,7 @@ export default function Sidebar({
   /** Ekran edycji należy do swojej listy — podświetlenie zostaje na zakładce,
    *  z której się tam weszło. */
   const rodzic = (v: ViewName): ViewName =>
-    v === 'edit' ? 'list' : v === 'offerEdit' ? 'offers' : v === 'orderEdit' || v === 'board' ? 'orders' : v;
+    v === 'edit' ? 'list' : v === 'offerEdit' || v === 'offerPrices' ? 'offers' : v === 'orderEdit' || v === 'board' ? 'orders' : v;
 
   // Podświetlenie jedzie po LIŚCIE WIDOCZNYCH pozycji, a nie po stałej liście
   // nazw: inaczej po dołożeniu zakładki albo po ukryciu jej przed warsztatem

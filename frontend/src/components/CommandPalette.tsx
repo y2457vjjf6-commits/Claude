@@ -1,5 +1,5 @@
 import { ReactElement, useEffect, useMemo, useRef, useState } from 'react';
-import { FileText, FileSpreadsheet, Handshake, Plus, Search, Settings2, BarChart3, SlidersHorizontal, Send } from 'lucide-react';
+import { FileText, FileSpreadsheet, Handshake, Plus, Search, Settings2, BarChart3, ListChecks, SlidersHorizontal, Send } from 'lucide-react';
 import { AppState, ViewName } from '../types';
 import { formatDatePl } from '../lib/printing';
 import { pasujeFraza } from '../lib/search';
@@ -107,6 +107,14 @@ export default function CommandPalette({ state, handlers, onClose }: Props) {
         opis: 'Dobierz model, tkaninę i dodatki z ceną na żywo',
         ikona: <SlidersHorizontal className="icon" />,
         uruchom: () => handlers.idzDo('configurator')
+      },
+      {
+        id: 'akcja-ceny-ofert',
+        grupa: 'Działania',
+        tytul: 'Sprawdź ceny ofert',
+        opis: 'Zapisane oferty, w których cena różni się od cennika',
+        ikona: <ListChecks className="icon" />,
+        uruchom: () => handlers.idzDo('offerPrices')
       },
       {
         id: 'akcja-wysylka',

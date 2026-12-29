@@ -337,7 +337,7 @@ export interface PriceTable {
 }
 
 export type ViewName =
-  | 'list' | 'edit' | 'offers' | 'offerEdit' | 'orders' | 'orderEdit' | 'board'
+  | 'list' | 'edit' | 'offers' | 'offerEdit' | 'offerPrices' | 'orders' | 'orderEdit' | 'board'
   | 'prices' | 'contractors' | 'reports' | 'settings' | 'configurator' | 'mailing';
 
 export type AskConfirm = (message: string, opts?: { confirmLabel?: string; danger?: boolean }) => Promise<boolean>;

@@ -133,6 +133,22 @@ export function dimensionConflict(
 
 /* --------------------------- Dobór tabeli --------------------------- */
 
+/** Zapamiętuje wynik dla tekstu. Każda pozycja przymierza się do tych samych
+ *  setek nazw z cennika, więc bez tego sprawdzenie wszystkich ofert trwałoby
+ *  sekundy. Limit chroni pamięć przed opisami wpisywanymi litera po literze. */
+function zPamiecia<T>(licz: (tekst: string) => T): (tekst: string) => T {
+  const wyniki = new Map<string, T>();
+  return (tekst) => {
+    let w = wyniki.get(tekst);
+    if (w === undefined) {
+      if (wyniki.size >= 5000) wyniki.clear();
+      w = licz(tekst);
+      wyniki.set(tekst, w);
+    }
+    return w;
+  };
+}
+
 /** Czy `fraza` stoi w tekście dosłownie, jako całe wyrażenie.
  *
  *  Z prawej strony dopuszczamy jednostkę: fraza „Mini 19" ma trafić na
@@ -141,26 +157,30 @@ export function dimensionConflict(
  *  tkaninę „C1020", czyli zupełnie inną cenę.
  */
 function doslownie(tekst: string, fraza: string): boolean {
+  const wzor = wzorFrazy(fraza);
+  return !!wzor && wzor.test(tekst);
+}
+
+const wzorFrazy = zPamiecia((fraza): RegExp | null => {
   const f = fraza.trim().replace(/\s+/g, ' ');
-  if (!f) return false;
-  const wzor = new RegExp(
+  if (!f) return null;
+  return new RegExp(
     '(?:^|[^\\p{L}\\p{N}])' +
       f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') +
       '(?:mm|cm|m)?(?![\\p{L}\\p{N}])',
     'iu'
   );
-  return wzor.test(tekst);
-}
+});
 
-function naSlowa(tekst: string): string[] {
-  return tekst
+const naSlowa = zPamiecia((tekst): readonly string[] =>
+  tekst
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\u0142/g, 'l')
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-}
+    .filter(Boolean)
+);
 
 /* Wymiar w opisie, np. „100 x 150 cm" albo „szer. 186 wys. 202". */
 const WYMIARY_W_TEKSCIE = [
@@ -179,13 +199,15 @@ export function bezWymiaru(tekst: string): string {
 /* Słowa, które wolno wstawić w środek nazwy: „kaseta w kolorze czarnym". */
 const WTRACENIA = ['i', 'w', 'z', 'fi', 'nr', 'kolor', 'kolorze', 'koloru', 'material', 'materialu', 'cenowa', 'cenowej'];
 
+/* Przecinek i kropka środkowa rozdzielają osobne informacje o pozycji */
+const kawalki = zPamiecia((tekst): readonly (readonly string[])[] => tekst.split(/[,;\u00b7()]/).map(naSlowa));
+
 /** Czy słowa frazy stoją w tekście obok siebie, mimo odmiany. */
-function obok(tekst: string, slowa: string[], dowolnaKolejnosc = false): boolean {
+function obok(tekst: string, slowa: readonly string[], dowolnaKolejnosc = false): boolean {
   const pasuje = (w: string, s: string) =>
     /\d/.test(s) || s.length < 4 ? w === s || w === `${s}mm` : w.startsWith(s.slice(0, -1));
-  // Przecinek i kropka środkowa rozdzielają osobne informacje o pozycji
-  return tekst.split(/[,;\u00b7()]/).some((kawalek) => {
-    const w = naSlowa(kawalek).filter((x) => slowa.includes(x) || !WTRACENIA.includes(x));
+  return kawalki(tekst).some((kawalek) => {
+    const w = kawalek.filter((x) => slowa.includes(x) || !WTRACENIA.includes(x));
     return w.some((_, i) => {
       const okno = w.slice(i, i + slowa.length);
       if (okno.length < slowa.length) return false;
@@ -244,6 +266,17 @@ function zawieraFraze(tekst: string, fraza: string): boolean {
     });
 }
 
+const lameleTabel = new WeakMap<PriceTable[], Set<string>>();
+
+function szerokosciLameli(tables: PriceTable[]): Set<string> {
+  let lamele = lameleTabel.get(tables);
+  if (!lamele) {
+    lamele = new Set(tables.flatMap((t) => (t.product || []).filter((f) => /^\d+$/.test(f))));
+    lameleTabel.set(tables, lamele);
+  }
+  return lamele;
+}
+
 /** Dobiera tabelę do pozycji.
  *
  *  Tabela odpada, gdy stoi w pozycji któryś z jej członów wykluczających,
@@ -262,7 +295,7 @@ export function matchTable(item: Pick<OfferItem, 'name' | 'material'>, tables: P
   const caly = `${nazwa} \u00b7 ${bezWymiaru(item.material || '')}`;
   // Szerokość lameli podana w nazwie rozstrzyga: „Żaluzja aluminiowa 50 mm,
   // kolor 25" to pięćdziesiątka, choć 25 też jest lamelą z cennika.
-  const lamele = new Set((tables || []).flatMap((t) => (t.product || []).filter((f) => /^\d+$/.test(f))));
+  const lamele = szerokosciLameli(tables || []);
   const lamelaWNazwie = naSlowa(nazwa).some((s) => lamele.has(s.replace(/mm$/, '')));
   let najlepsza: PriceTable | null = null;
   let najlepszyWynik = 0;

@@ -318,11 +318,13 @@ export interface WycenaPozycji {
 
 /** Ile kosztuje nas ta pozycja według cennika. */
 export function priceItem(
-  item: Pick<OfferItem, 'name' | 'material' | 'spec'>,
+  item: Pick<OfferItem, 'name' | 'material' | 'spec' | 'priceTable'>,
   tables: PriceTable[]
 ): WycenaPozycji {
   if (!tables || !tables.length) return { status: 'brak-cennika' };
-  const table = matchTable(item, tables);
+  // Tabela wskazana w konfiguratorze jest pewna; dopasowanie po nazwie to
+  // zgadywanie, potrzebne tylko przy pozycjach wpisanych z ręki.
+  const table = tables.find((t) => !!item.priceTable && t.id === item.priceTable) || matchTable(item, tables);
   if (!table) return { status: 'brak-tabeli' };
   const wymiar = itemDimensions(item);
   if (!wymiar) return { status: 'brak-wymiaru', table };

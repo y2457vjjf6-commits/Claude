@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Plus, X, Save, Printer, FileDown, Mail, Trash2, ArrowLeft, Layers, GitCompareArrows, Wallet, FileOutput,
   Check, Loader2, Table2, Copy, ClipboardPaste, FileText, ChevronUp, ChevronDown, Factory,
-  Columns3, CheckCircle2
+  Columns3, CheckCircle2, SlidersHorizontal
 } from 'lucide-react';
-import { AppState, AskConfirm, Offer, OfferColumnHeader, OfferDiscountRule, OfferGroup, OfferItem, OfferSpecRow } from '../types';
+import { AppState, AskConfirm, Offer, OfferColumnHeader, OfferDiscountRule, OfferGroup, OfferItem, OfferSpecRow, ProductConfig } from '../types';
 import { uid } from '../lib/storage';
 import { todayStr } from '../lib/dates';
 import {
@@ -49,11 +49,13 @@ import { printOffer, savePdfOffer, emailOffer } from '../lib/offerActions';
 import { computeOfferNumberFor } from '../lib/numbering';
 import { photoFor } from '../lib/photos';
 import { priceTablesFor } from '../lib/cennik';
-import { dimensionConflict, itemDimensions, opiszWycene, priceItem, surchargeAmount } from '../lib/pricing';
+import { domyslna, pozycjaDoOpcji, pozycjaZKonfiguracji, przeliczSkonfigurowana, wycen } from '../lib/konfigurator';
+import { dimensionConflict, formatCm, itemDimensions, opiszWycene, priceItem, surchargeAmount } from '../lib/pricing';
 import { autoSpecFor, matchSpecTemplate, uzyteczneWiersze } from '../lib/specTemplates';
 import { useEditorShortcuts } from '../hooks/useEditorShortcuts';
 import { useActionState } from '../hooks/useActionState';
 import SuffixField from '../components/SuffixField';
+import KonfiguratorOkno from '../components/KonfiguratorOkno';
 import PricePicker from '../components/PricePicker';
 
 interface Props {
@@ -218,7 +220,12 @@ export default function OfferEditorView({
    *  Cena wpisana ręcznie jest nietykalna — podstawiamy tylko wtedy, gdy pole
    *  jest puste albo poprzednia kwota też pochodzi z cennika. Dopłaty liczymy
    *  od nowa po każdej zmianie wymiaru, bo profil montażowy rośnie z szerokością. */
-  const przelicz = (it: OfferItem): OfferItem => {
+  const przelicz = (poz: OfferItem): OfferItem => {
+    // Pozycja z konfiguratora wie, z której tabeli powstała. Gdy ktoś zmieni
+    // jej produkt, traci to wskazanie i liczy się jak każda inna.
+    const zKonfiguratora = przeliczSkonfigurowana(poz, state.priceTables);
+    if (zKonfiguratora) return zKonfiguratora;
+    const { config: _config, priceTable: _tabela, ...it } = poz;
     const wycena = priceItem(it, tabeleCennika);
     const wymiar = itemDimensions(it);
     const dostepne = wycena.table?.surcharges || [];
@@ -243,6 +250,8 @@ export default function OfferEditorView({
    *  `opis` podaje, czym pozycja jest naprawdę: w grupie opcji wymiar siedzi
    *  w szkielecie, a materiał w opcji, i cena liczy się dopiero z obu. */
   const poPoprawce = (it: OfferItem, patch: Partial<OfferItem>, opis?: OfferItem): OfferItem => {
+    // pozycja prosto z konfiguratora jest już wyceniona
+    if (patch.config) return { ...it, ...patch };
     // ręczna zmiana ceny odbiera cennikowi prawo do jej nadpisywania
     const zrodlo = 'unitPrice' in patch ? { priceSource: undefined } : {};
     const nowa = { ...it, ...patch, ...zrodlo };
@@ -260,7 +269,9 @@ export default function OfferEditorView({
         ...nowa,
         unitPrice: wyceniona.unitPrice,
         priceSource: wyceniona.priceSource,
-        surcharges: wyceniona.surcharges
+        surcharges: wyceniona.surcharges,
+        config: wyceniona.config,
+        priceTable: wyceniona.priceTable
       };
     }
     // Szablon przypisany do produktu wchodzi przed wyceną: jego wiersze
@@ -298,7 +309,7 @@ export default function OfferEditorView({
         : { ...o, items: o.items.map((it, j) => (j === ii ? poPoprawce(it, doOpcji, items[ii]) : it)) }
     );
     const zmieniona = syncOptions({ ...g, items, options });
-    if (!('name' in patch)) return zmieniona;
+    if (!('name' in patch) || patch.config) return zmieniona;
 
     // Szablon parametrów produktu zakładamy tam, gdzie produkt faktycznie
     // mieszka: przy wspólnej nazwie na szkielecie, żeby rubryki („Kolor
@@ -335,6 +346,33 @@ export default function OfferEditorView({
         return { ...g, items: g.items.map((it, j) => (j === ii ? poPoprawce(it, patch) : it)) };
       })
     }));
+
+  // Konfigurator otwarty nad ofertą: dla pozycji (ii) albo dla nowej (null)
+  const [konfigurator, setKonfigurator] = useState<{ gi: number; ii: number | null } | null>(null);
+
+  const wstawSkonfigurowana = (gi: number, ii: number | null, c: ProductConfig) => {
+    const grupa = offer.groups[gi];
+    if (isOptionGroup(grupa) && ii !== null) {
+      setItem(gi, ii, { totalOverride: undefined, ...pozycjaDoOpcji(c, state.priceTables), surcharges: wycen(c, state.priceTables).doplaty });
+    } else {
+      const poz = pozycjaZKonfiguracji(c, state.priceTables);
+      setOffer((o) => ({
+        ...o,
+        showSpecs: true,
+        groups: o.groups.map((g, i) => {
+          if (i !== gi) return g;
+          if (ii === null) {
+            const puste = g.items.length === 1 && isItemEmpty(g.items[0]);
+            return { ...g, items: puste ? [poz] : [...g.items, poz] };
+          }
+          // koszt własny i numer pozycji należą do oferty, nie do konfiguracji
+          return { ...g, items: g.items.map((it, j) => (j === ii ? { ...poz, lpOverride: it.lpOverride, cost: it.cost } : it)) };
+        })
+      }));
+    }
+    setKonfigurator(null);
+    toast(ii === null ? 'Dodano pozycję z konfiguratora.' : 'Pozycja zaktualizowana z konfiguratora.');
+  };
 
   // Wiersz dodany albo usunięty musi wejść do każdej opcji naraz — tabela
   // porównawcza bez zgodnych wierszy porównywałaby salon z sypialnią.
@@ -1107,7 +1145,14 @@ export default function OfferEditorView({
                         </details>
                       );
                     })()}
-                    {!isItemEmpty(it) && (() => {
+                    <button
+                      className="link-btn konf-otworz"
+                      data-testid={`offer-configure-${gi}-${ii}`}
+                      onClick={() => setKonfigurator({ gi, ii })}
+                    >
+                      {it.config ? 'Zmień w konfiguratorze' : 'Skonfiguruj'}
+                    </button>
+                    {!isItemEmpty(it) && !(it.config && !it.priceTable) && (() => {
                       const wycena = priceItem(it, tabeleCennika);
                       const doplaty = wycena.table?.surcharges || [];
                       const wymiar = itemDimensions(it);
@@ -1240,6 +1285,12 @@ export default function OfferEditorView({
             <Plus className="icon" />
             Dodaj pozycję
           </button>
+          {!opcyjna && (
+            <button className="btn btn-light konf-dodaj-pozycje" data-testid={`offer-add-configured-${gi}`} onClick={() => setKonfigurator({ gi, ii: null })}>
+              <SlidersHorizontal className="icon" />
+              Dodaj z konfiguratora
+            </button>
+          )}
         </div>
         );
       })}
@@ -1679,6 +1730,25 @@ export default function OfferEditorView({
           Wróć
         </button>
       </div>
+      {konfigurator && offer.groups[konfigurator.gi] && (
+        <KonfiguratorOkno
+          tytul={konfigurator.ii === null ? 'Nowa pozycja z konfiguratora' : `Konfiguracja pozycji ${numery[konfigurator.gi]?.[konfigurator.ii] || ''}`}
+          potwierdz={konfigurator.ii === null ? 'Dodaj do oferty' : 'Wstaw do oferty'}
+          wlasne={state.priceTables}
+          poczatek={(() => {
+            const g = offer.groups[konfigurator.gi];
+            const it = konfigurator.ii === null ? null : pozycjeGrupy(g)[konfigurator.ii];
+            const start = it?.config || domyslna();
+            if (!it) return start;
+            // wymiar z pozycji, także wpisany wcześniej z ręki
+            const szkielet = g.items[konfigurator.ii!];
+            const w = itemDimensions(isOptionGroup(g) ? { ...fullOptionItem(szkielet, it), spec: szkielet.spec } : it);
+            return { ...start, qty: it.qty || start.qty, ...(w ? { width: formatCm(w.width), height: formatCm(w.height) } : {}) };
+          })()}
+          onZatwierdz={(c) => wstawSkonfigurowana(konfigurator.gi, konfigurator.ii, c)}
+          onClose={() => setKonfigurator(null)}
+        />
+      )}
       {wybieraczka && (() => {
         const grupa = offer.groups[wybieraczka.gi];
         const szkielet = grupa?.items[wybieraczka.ii];

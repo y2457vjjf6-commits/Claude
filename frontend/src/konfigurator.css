@@ -1,0 +1,163 @@
+/* ============================================================ konfigurator
+   Po lewej okno z osłoną i ceną, po prawej wybory. Lewa kolumna zostaje na
+   miejscu przy przewijaniu, żeby cena była widoczna przy każdym kliknięciu. */
+
+.konf {
+  display: grid;
+  grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+.konf-lewa {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.konf-scena {
+  position: relative;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.konf-pora {
+  position: absolute;
+  right: var(--sp-2);
+  bottom: var(--sp-2);
+  background: var(--surface);
+}
+
+.podglad-oslony { display: block; width: 100%; height: auto; }
+.podglad-oslony rect, .podglad-oslony ellipse { vector-effect: non-scaling-stroke; }
+.po-ruch { transition: transform var(--t-slow) var(--ease-out); }
+.po-sciana { fill: #E4DED6; transition: fill var(--t-slow) var(--ease-out); }
+.po-podloga { fill: #C9BBA9; transition: fill var(--t-slow) var(--ease-out); }
+.po-niebo { fill: #BCD7E4; transition: fill var(--t-slow) var(--ease-out); }
+.po-zielen { fill: #7E9A72; transition: fill var(--t-slow) var(--ease-out); }
+.po-zielen-2 { fill: #668561; transition: fill var(--t-slow) var(--ease-out); }
+.po-rama { stroke: #FBFAF8; }
+.po-slupek { fill: #FBFAF8; }
+.po-wymiar text { fill: #3A332D; font: 600 11px var(--font-body); font-variant-numeric: tabular-nums; }
+.wieczor .po-sciana { fill: #B9A990; }
+.wieczor .po-podloga { fill: #8C7A63; }
+.wieczor .po-niebo { fill: #1D2A3B; }
+.wieczor .po-zielen { fill: #1A2A26; }
+.wieczor .po-zielen-2 { fill: #14211E; }
+.wieczor .po-wymiar text { fill: #231D17; }
+
+.konf-suwaki { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--sp-4); }
+.konf-suwak { display: grid; gap: 2px; font-size: var(--text-xs); color: var(--muted); }
+.konf input[type='range'] { width: 100%; height: 24px; margin: 0; accent-color: var(--accent-solid); cursor: pointer; }
+
+.konf-cena { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-md); background: var(--surface-2); }
+.konf-rozbicie { display: grid; gap: 6px; margin: 0; font-size: var(--text-sm); color: var(--text-mid); }
+.konf-rozbicie > div { display: flex; justify-content: space-between; gap: var(--sp-3); }
+.konf-rozbicie dd { margin: 0; white-space: nowrap; }
+.konf-suma { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--hairline-strong); font-size: var(--text-sm); }
+.konf-suma strong { font-family: var(--font-display); font-size: var(--text-xl); color: var(--value); white-space: nowrap; animation: konf-kwota var(--t-mid) var(--ease-out); }
+@keyframes konf-kwota { from { opacity: 0.3; transform: translateY(4px); } }
+.konf-brak { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--text-mid); }
+.konf-brak p { margin: 0 0 var(--sp-2); }
+.konf-brak .icon { width: 15px; height: 15px; vertical-align: -3px; color: var(--warn); }
+.konf-akcje { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.konf-akcje .btn { flex: 1 1 auto; justify-content: center; }
+
+/* ---- kroki ---- */
+.konf-kroki { display: flex; gap: 2px; margin-bottom: var(--sp-5); border-bottom: 1px solid var(--hairline-strong); overflow-x: auto; }
+.konf-krok { flex: 1 1 0; min-width: 84px; display: grid; gap: 1px; padding: var(--sp-2) var(--sp-2) var(--sp-3); border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--text-mid); font: inherit; text-align: left; cursor: pointer; transition: color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out); }
+.konf-krok.active { border-bottom-color: var(--accent); color: var(--text); }
+.konf-krok-tytul { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+.konf-krok-skrot { overflow: hidden; font-size: var(--text-xs); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.konf-panel { min-height: 300px; animation: konf-panel var(--t-mid) var(--ease-out); }
+@keyframes konf-panel { from { opacity: 0; transform: translateX(8px); } }
+.konf-panel .card-note { margin-top: var(--sp-4); }
+.konf-nawigacja { display: flex; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-5); padding-top: var(--sp-4); border-top: 1px solid var(--hairline); }
+.konf-naglowek { margin: 0 0 var(--sp-3); padding: 0; font-size: var(--text-md); font-weight: 600; }
+.konf-kafle + .konf-naglowek, .konf-grupy + .konf-naglowek { margin-top: var(--sp-5); }
+.konf-naglowek-rzad { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin: var(--sp-5) 0 var(--sp-3); }
+.konf-naglowek-rzad .konf-naglowek { margin: 0; }
+.konf-szukaj { position: relative; width: 210px; }
+.konf-szukaj .icon { position: absolute; left: 10px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.konf-szukaj .input { padding-left: 32px; }
+
+/* ---- kafle i karty wyboru ---- */
+.konf-kafle, .konf-modele { display: grid; grid-template-columns: repeat(auto-fill, minmax(218px, 1fr)); gap: var(--sp-2); }
+.konf-kafel, .konf-karta, .konf-grupa { border: 1px solid var(--hairline-strong); border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out); }
+.konf-kafel { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-2); }
+.konf-ikona { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--r-sm); background: #FFFFFF; }
+.konf-kafel-tekst, .konf-karta > span:last-child { display: grid; gap: 1px; min-width: 0; line-height: 1.3; }
+.konf-kafel strong, .konf-karta strong { font-size: var(--text-sm); font-weight: 600; }
+.konf-kafel .muted, .konf-karta .muted { font-size: var(--text-xs); }
+.konf-karta { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3); }
+.konf-karta:disabled { opacity: 0.55; cursor: not-allowed; }
+.konf-ptaszek { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--field-edge); border-radius: 50%; }
+.konf-ptaszek .icon { width: 12px; height: 12px; stroke-width: 3; }
+.konf-karta.active .konf-ptaszek { border-color: var(--accent-solid); background: var(--accent-solid); color: var(--accent-fg); }
+.konf-kafel.active, .konf-karta.active, .konf-grupa.active { border-color: var(--accent); background: var(--accent-soft); }
+.konf-grupy { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: var(--sp-2); }
+.konf-grupa { display: grid; gap: 2px; padding: var(--sp-3); }
+.konf-grupa strong { font-family: var(--font-display); font-size: var(--text-lg); }
+.konf-grupa .num { font-size: var(--text-xs); color: var(--text-mid); white-space: nowrap; }
+.konf-tkaniny { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.konf-dwa { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--sp-5); margin-top: var(--sp-5); }
+.konf-panel > .konf-dwa:first-child { margin-top: 0; }
+.konf-ilosc { width: 120px; margin-top: var(--sp-4); }
+.konf-wlasny { max-width: 280px; margin: var(--sp-5) 0 var(--sp-3); }
+.konf-wlasny:first-child { margin-top: 0; }
+.konf-wybor { min-width: 0; margin: 0 0 var(--sp-5); }
+.konf-inne { width: 150px; }
+.konf-zamienniki { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0; font-size: var(--text-sm); }
+
+/* ---- próbki koloru ---- */
+.konf-probki { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.konf-probka { padding: 3px; border: 2px solid transparent; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; cursor: pointer; }
+.konf-probka.active { border-color: var(--accent); }
+.konf-barwa { display: block; width: 30px; height: 30px; border: 1px solid var(--field-edge); border-radius: 6px; }
+.konf-probki.z-nazwami { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.z-nazwami .konf-barwa { width: 100%; height: 52px; }
+.konf-probka-nazwa { display: block; padding: 4px 2px 1px; font-size: var(--text-xs); text-align: left; }
+
+@media (hover: hover) and (pointer: fine) {
+  .konf-krok:hover { color: var(--text); }
+  .konf-kafel:not(.active):hover, .konf-karta:not(.active):not(:disabled):hover, .konf-grupa:not(.active):hover { border-color: var(--field-edge); background: var(--surface-2); }
+  .konf-probka:not(.active):hover { border-color: var(--field-edge); }
+}
+
+/* ---- zapisane konfiguracje i zestaw ---- */
+.konf-zapisane { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-5); font-size: var(--text-sm); }
+.konf-zapisana { display: inline-flex; align-items: center; }
+.konf-usun-zapisana { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.konf-usun-zapisana .icon { width: 13px; height: 13px; }
+.konf-nazwij { display: flex; gap: var(--sp-2); }
+.konf-nazwij .input { width: 240px; }
+.konf-lista { margin: 0; padding: 0; list-style: none; }
+.konf-lista li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-2); border-top: 1px solid var(--hairline); animation: konf-panel var(--t-mid) var(--ease-out); }
+.konf-lista li.active { background: var(--accent-soft); }
+.konf-lp { width: 24px; color: var(--muted); }
+.konf-poz-opis { flex: 1; display: grid; min-width: 0; line-height: 1.4; }
+.konf-poz-opis .muted { font-size: var(--text-sm); }
+.konf-poz-ilosc { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); }
+.konf-poz-ilosc .input { width: 58px; }
+.konf-poz-kwota { width: 112px; color: var(--value); text-align: right; white-space: nowrap; }
+.konf-poz-akcje { display: flex; gap: 4px; }
+.konf-stopka { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding-top: var(--sp-4); border-top: 1px solid var(--hairline-strong); }
+.konf-stopka strong { font-family: var(--font-display); font-size: var(--text-lg); color: var(--value); }
+
+/* ---- okno nad ofertą ---- */
+.konf-okno { width: min(1120px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; overscroll-behavior: contain; }
+.konf-okno:focus { outline: none; }
+
+@media (max-width: 1180px) {
+  .konf { grid-template-columns: minmax(240px, 270px) minmax(0, 1fr); gap: var(--sp-4); }
+  .konf-krok { min-width: 74px; padding-inline: 6px; }
+  .konf-kafle, .konf-modele { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+}
+@media (max-width: 760px) {
+  .konf { grid-template-columns: minmax(0, 1fr); }
+  .konf-lewa { position: static; }
+}
+.konf-otworz { margin-top: 6px; font-size: var(--text-sm); }
+.konf-dodaj-pozycje { margin-left: var(--sp-2); }

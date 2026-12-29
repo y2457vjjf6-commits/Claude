@@ -119,7 +119,7 @@ function zPoprawkami(
 interface PlikGrup {
   zrodlo: string;
   dotyczy: string;
-  materialy: { nazwa: string; grupa: string }[];
+  materialy: { nazwa: string; grupa: string; narzutProcent?: number }[];
 }
 
 interface PlikCen {
@@ -163,6 +163,18 @@ function materialyGrupy(kategoria: string, litera: string): string[] {
   const tabela = GRUPY.find((g) => g.dotyczy === kategoria);
   const nazwy = (tabela?.materialy || []).filter((m) => m.grupa === litera).map((m) => m.nazwa);
   return [...nazwy, `Grupa ${litera}`];
+}
+
+/** Materiały z cennika dla jednego produktu, z grupą i ewentualnym narzutem
+ *  („Softlux: cena grupy E + 15%”). Pusta lista = cennik ich nie wymienia. */
+export function materialyDla(plikId: string): { nazwa: string; grupa: string; procent?: number }[] {
+  const plik = PLIKI.find((p) => p.id === plikId);
+  const tabela = GRUPY.find((g) => g.dotyczy === plik?.kategoria);
+  return (tabela?.materialy || []).map((m) => ({
+    nazwa: m.nazwa,
+    grupa: m.grupa,
+    ...(m.narzutProcent ? { procent: m.narzutProcent } : {})
+  }));
 }
 
 /** Dopłaty dostępne przy pozycji wycenionej z tego pliku. */

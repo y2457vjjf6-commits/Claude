@@ -18,6 +18,8 @@ export function useEditorShortcuts({ dirty, onSave, onPrint, onBack }: Options):
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      // Otwarte okno ma pierwszeństwo: Esc zamyka okno, a nie całą ofertę pod nim
+      if (document.querySelector('.modal-overlay')) return;
       const { onSave, onPrint, onBack } = ref.current;
       const mod = ev.ctrlKey || ev.metaKey;
       if (mod && ev.key.toLowerCase() === 's') {

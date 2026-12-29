@@ -28,6 +28,7 @@ import Sidebar from './components/Sidebar';
 import Toast, { ToastState } from './components/Toast';
 import ConfirmDialog, { ConfirmRequest } from './components/ConfirmDialog';
 import PreviewModal from './components/PreviewModal';
+import ConfiguratorView, { PUSTY_ZESTAW, SzkicKonfiguratora } from './views/ConfiguratorView';
 import MailingView, { PUSTY_SZKIC, SzkicWysylki } from './views/MailingView';
 import BackToTop from './components/BackToTop';
 import { DaneRaportu, opiszWynik, Postep, przeprowadzWysylke, wyslijRaport, Wysylka } from './lib/mailing';
@@ -54,6 +55,8 @@ export default function App() {
   const [wzPrefill, setWzPrefill] = useState<WzPrefill | null>(null);
   const [wzPrefillSeq, setWzPrefillSeq] = useState(0);
   // Oferta skopiowana do nowej — ta sama sztuczka z licznikiem co przy WZ.
+  // Zestaw z konfiguratora przeżywa zmianę zakładki, ale nie trafia na dysk
+  const [zestaw, setZestaw] = useState<SzkicKonfiguratora>(PUSTY_ZESTAW);
   const [offerPrefill, setOfferPrefill] = useState<Offer | null>(null);
   const [importPomiaru, setImportPomiaru] = useState(false);
   const [offerPrefillSeq, setOfferPrefillSeq] = useState(0);
@@ -640,6 +643,17 @@ export default function App() {
         )}
         {widok === 'contractors' && (
           <ContractorsView state={state} onPersist={persist} toast={toast} onMailing={() => setView('mailing')} />
+        )}
+        {widok === 'configurator' && (
+          <ConfiguratorView
+            state={state}
+            szkic={zestaw}
+            onSzkic={setZestaw}
+            onPersist={persist}
+            onOffer={szkicZPomiaru}
+            toast={toast}
+            askConfirm={askConfirm}
+          />
         )}
         {widok === 'mailing' && (
           <MailingView

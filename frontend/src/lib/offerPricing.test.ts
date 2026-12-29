@@ -96,6 +96,14 @@ describe('dopłata procentowa liczy się od obecnej ceny', () => {
   test('po ręcznym wpisaniu ceny', () => {
     expect(zCenaReczna(poz('Żaluzja', '', { unitPrice: '500', surcharges: [drabinka] })).surcharges![0].amount).toBe(100);
   });
+  test('dopłata poprzedniego produktu nie przechodzi na nowy, ale czeka na dokończenie nazwy', () => {
+    const it = licz(poz('Żaluzja drewniana 50 mm', '120 x 150 cm', { surcharges: [drabinka] }));
+    const wTrakcie = licz({ ...it, name: 'Żaluzja drew' });
+    expect(wTrakcie.surcharges).toHaveLength(1);
+    expect(licz({ ...wTrakcie, name: 'Żaluzja drewniana 25 mm' }).surcharges).toHaveLength(1);
+    const roleta = licz({ ...it, name: 'Roleta materiałowa Midi 25', material: 'Softlux 7, 100 x 160 cm' });
+    expect(itemUnitPrice(roleta)).toBeCloseTo(532.45, 2);
+  });
   test('bez ceny nie zostaje kwota po starym wymiarze', () => {
     const it = licz(poz('Żaluzja drewniana 50 mm', '900 x 150 cm', { surcharges: [drabinka] }));
     expect(it.unitPrice).toBe('');

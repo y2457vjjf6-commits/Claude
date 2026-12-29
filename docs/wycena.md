@@ -25,6 +25,7 @@ się nie dolicza: wpisana kwota jest ostateczna.
 |---|---|
 | Nazwa, materiał albo wymiar | nowa cena z cennika, jeśli nie wpisano jej ręcznie |
 | Cena | dopłaty procentowe liczą się od nowej kwoty |
+| Produkt | znikają dopłaty, których nowy produkt nie ma w cenniku |
 | Wymiar w ofercie z opcjami | przeliczają się wszystkie opcje |
 
 Zapisane oferty nie zmieniają cen same. Pozycja przelicza się dopiero, gdy ktoś

@@ -46,6 +46,10 @@ export function przeliczPozycje(poz: OfferItem, wlasne: PriceTable[] | undefined
 
   const doplaty = (it.surcharges || [])
     .filter((d) => !jestNarzutem(d))
+    // Dopłata poprzedniego produktu (drabinka od żaluzji) nie przechodzi na
+    // nowy, który jej nie ma. Póki produkt jest nierozpoznany, czeka: nazwa
+    // bywa właśnie w połowie wpisywania.
+    .filter((d) => !wycena.table || dostepne.some((x) => x.name === d.name))
     .map((d) => {
       const wzorzec = dostepne.find((x) => x.name === d.name);
       const kwota = wzorzec ? surchargeAmount(wzorzec, wymiar, cena) : null;

@@ -1121,10 +1121,16 @@ export default function OfferEditorView({
                         ? { ...fullOptionItem(g.items[ii], it), spec: g.items[ii].spec, priceTable: it.priceTable }
                         : it;
                       const wycena = priceItem(pelna, tabeleCennika);
-                      const doplaty = wycena.table?.surcharges || [];
                       const wymiar = itemDimensions(pelna);
                       const narzut = (it.surcharges || []).find(jestNarzutem);
                       const wybrane = it.surcharges || [];
+                      // Doliczona dopłata musi być widoczna także wtedy, gdy produkt
+                      // nie jest rozpoznany, bo inaczej podnosi kwotę po cichu
+                      const zTabeli = wycena.table?.surcharges || [];
+                      const doplaty = [
+                        ...zTabeli,
+                        ...wybrane.filter((d) => !jestNarzutem(d) && !zTabeli.some((x) => x.name === d.name))
+                      ];
                       const zaznaczone = wybrane.filter((d) => !jestNarzutem(d)).length;
                       return (
                         <div className="item-cennik" data-testid={`offer-cennik-${gi}-${ii}`}>
@@ -1156,8 +1162,10 @@ export default function OfferEditorView({
                                 Dopłaty{zaznaczone ? ` (${zaznaczone})` : ''}
                               </summary>
                               {doplaty.map((d, di) => {
-                                const kwota = surchargeAmount(d, wymiar, parseNumber(it.unitPrice));
                                 const zaznaczona = wybrane.some((x) => x.name === d.name);
+                                const kwota =
+                                  surchargeAmount(d, wymiar, parseNumber(it.unitPrice)) ??
+                                  (zaznaczona ? d.amount ?? null : null);
                                 return (
                                   <label className="checkbox-field cennik-doplata" key={d.name}>
                                     <input

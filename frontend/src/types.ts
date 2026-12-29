@@ -317,6 +317,8 @@ export interface PriceTable {
    *  nie obejmuje systemu VENUS, choć ten też jest aluminiowy i też ma lamelę
    *  25 mm — bez tego pozycja VENUS trafiłaby na tańszy cennik. */
   excludes?: string[];
+  /** Materiały droższe niż ich grupa: „Softlux — cena grupy E + 15%". */
+  materialExtras?: { material: string; percent: number }[];
   /** Szerokości w cm, rosnąco — nagłówki kolumn */
   widths: number[];
   /** Wysokości w cm, rosnąco — nagłówki wierszy */

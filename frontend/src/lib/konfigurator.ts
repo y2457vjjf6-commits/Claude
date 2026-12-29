@@ -9,7 +9,7 @@
  */
 import type { OfferGroup, OfferItem, OfferSpecRow, PriceSurcharge, PriceTable, ProductConfig } from '../types';
 import { CENNIK, materialyDla } from './cennik';
-import { formatCm, itemDimensions, lookupPrice, matchTable, surchargeAmount, toCm, Wymiar } from './pricing';
+import { formatCm, itemDimensions, jestNarzutem, lookupPrice, narzutTkaniny, matchTable, surchargeAmount, toCm, Wymiar } from './pricing';
 import { priceVertical, SzerokoscPasa, VERTICALE } from './verticale';
 import { parseNumber } from './offers';
 import { syncOptions } from './offerOptions';
@@ -499,7 +499,7 @@ export function wycen(c: ProductConfig, wlasne: PriceTable[] = []): WycenaKonfig
   if (p.stan === 'ok' || p.stan === 'cena-reczna') {
     const tk = tkaniny(c).find((t) => t.nazwa === c.fabric);
     if (tk?.procent) {
-      doplaty.push({ name: `Tkanina ${tk.nazwa}`, percent: tk.procent, amount: groszy((p.kwota * tk.procent) / 100) });
+      doplaty.push(narzutTkaniny(tk.nazwa, tk.procent, p.kwota));
     }
     for (const d of dodatki(c, wlasne)) {
       if (c.extras.includes(d.nazwa) && d.kwota !== null) doplaty.push({ ...d.wzorzec, amount: d.kwota });
@@ -705,7 +705,7 @@ export function przeliczSkonfigurowana(it: OfferItem, wlasne: PriceTable[] = [])
     width: w ? formatCm(w.width) : '',
     height: w ? formatCm(w.height) : '',
     // dopłaty mógł ktoś odznaczyć w ofercie — liczy się stan pozycji
-    extras: (it.surcharges || []).map((d) => d.name).filter((n) => !/^Tkanina /.test(n))
+    extras: (it.surcharges || []).filter((d) => !jestNarzutem(d)).map((d) => d.name)
   };
   const wynik = wycen(nowa, wlasne);
   const reczna = String(it.unitPrice || '').trim() !== '' && it.priceSource !== 'cennik';

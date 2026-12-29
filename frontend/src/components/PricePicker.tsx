@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { OfferItem } from '../types';
 import { CENNIK, cennikProdukty } from '../lib/cennik';
-import { itemDimensions, lookupPrice, matchTable, surchargeAmount, toCm } from '../lib/pricing';
+import { itemDimensions, lookupPrice, matchTable, narzutTkaniny, priceItem, surchargeAmount, toCm } from '../lib/pricing';
 import { formatMoney } from '../lib/offers';
 
 interface Props {
@@ -31,7 +31,11 @@ export default function PricePicker({ item, onPick, onClose }: Props) {
   const [grupa, setGrupa] = useState(() => podpowiedz?.id.split('-').pop() || 'A');
   const [szer, setSzer] = useState(wymiarPozycji ? String(wymiarPozycji.width) : '');
   const [wys, setWys] = useState(wymiarPozycji ? String(wymiarPozycji.height) : '');
-  const [doplaty, setDoplaty] = useState<string[]>([]);
+  // Tkanina droższa niż jej grupa (Softlux, Apollo) od razu dolicza swój narzut
+  const [doplaty, setDoplaty] = useState<string[]>(() => {
+    const narzut = priceItem(item, CENNIK).narzut;
+    return narzut ? [narzut.name] : [];
+  });
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -53,7 +57,11 @@ export default function PricePicker({ item, onPick, onClose }: Props) {
 
   // dopłata procentowa liczy się od ceny z siatki, więc podajemy ją jako podstawę
   const podstawa = odczyt?.cost;
-  const wybraneDoplaty = (tabela?.surcharges || []).filter((d) => doplaty.includes(d.name));
+  const dostepne = [
+    ...(tabela?.materialExtras || []).map((m) => narzutTkaniny(m.material, m.percent, podstawa ?? 0)),
+    ...(tabela?.surcharges || [])
+  ];
+  const wybraneDoplaty = dostepne.filter((d) => doplaty.includes(d.name));
   const sumaDoplat = wybraneDoplaty.reduce((s, d) => s + (surchargeAmount(d, wymiar, podstawa) ?? 0), 0);
   const razem = odczyt ? odczyt.cost + sumaDoplat : null;
 
@@ -134,10 +142,10 @@ export default function PricePicker({ item, onPick, onClose }: Props) {
           </label>
         </div>
 
-        {!!tabela?.surcharges?.length && (
+        {dostepne.length > 0 && (
           <details className="picker-doplaty">
-            <summary data-testid="picker-doplaty">Dopłaty{doplaty.length ? ` (${doplaty.length})` : ''}</summary>
-            {tabela.surcharges.map((d, di) => {
+            <summary data-testid="picker-doplaty">Dopłaty{wybraneDoplaty.length ? ` (${wybraneDoplaty.length})` : ''}</summary>
+            {dostepne.map((d, di) => {
               const kwota = surchargeAmount(d, wymiar, podstawa);
               return (
                 <label className="checkbox-field cennik-doplata" key={d.name}>

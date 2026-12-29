@@ -176,7 +176,12 @@ export function groupsFromMeasurement(
     const wycena = tables && tables.length ? priceItem(poz, tables) : null;
     grupa.items.push(
       wycena && wycena.status === 'ok' && typeof wycena.cost === 'number'
-        ? { ...poz, unitPrice: String(wycena.cost), priceSource: 'cennik' }
+        ? {
+            ...poz,
+            unitPrice: String(wycena.cost),
+            priceSource: 'cennik',
+            ...(wycena.narzut ? { surcharges: [wycena.narzut] } : {})
+          }
         : poz
     );
   }

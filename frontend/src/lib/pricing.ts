@@ -162,6 +162,46 @@ function naSlowa(tekst: string): string[] {
     .filter(Boolean);
 }
 
+/* Wymiar w opisie, np. „100 x 150 cm" albo „szer. 186 wys. 202". */
+const WYMIARY_W_TEKSCIE = [
+  new RegExp(OPISANE.source, 'gi'),
+  new RegExp(PRZEZ.source, 'gi'),
+  new RegExp('(?:szer|wys)[\\p{L}]*\\.?\\s*:?\\s*' + L + '\\s*(mm|cm|m)?', 'giu')
+];
+
+/** Opis bez wymiaru. Liczba z wymiaru nie nazywa produktu ani tkaniny: przy
+ *  „C 200, 100 x 150 cm" setka udawała tkaninę „C 100" i roleta dostawała
+ *  tańszą grupę, a wysokość 25 cm robiła z żaluzji 50 mm żaluzję 25 mm. */
+export function bezWymiaru(tekst: string): string {
+  return WYMIARY_W_TEKSCIE.reduce((t, wzor) => t.replace(wzor, ' ; '), String(tekst || ''));
+}
+
+/* Słowa, które wolno wstawić w środek nazwy: „kaseta w kolorze czarnym". */
+const WTRACENIA = ['i', 'w', 'z', 'fi', 'nr', 'kolor', 'kolorze', 'koloru', 'material', 'materialu', 'cenowa', 'cenowej'];
+
+/** Czy słowa frazy stoją w tekście obok siebie, mimo odmiany. */
+function obok(tekst: string, slowa: string[], dowolnaKolejnosc = false): boolean {
+  const pasuje = (w: string, s: string) =>
+    /\d/.test(s) || s.length < 4 ? w === s || w === `${s}mm` : w.startsWith(s.slice(0, -1));
+  // Przecinek i kropka środkowa rozdzielają osobne informacje o pozycji
+  return tekst.split(/[,;\u00b7()]/).some((kawalek) => {
+    const w = naSlowa(kawalek).filter((x) => slowa.includes(x) || !WTRACENIA.includes(x));
+    return w.some((_, i) => {
+      const okno = w.slice(i, i + slowa.length);
+      if (okno.length < slowa.length) return false;
+      return dowolnaKolejnosc
+        ? slowa.every((s) => okno.some((x) => pasuje(x, s)))
+        : slowa.every((s, j) => pasuje(okno[j], s));
+    });
+  });
+}
+
+/** Czy pozycja jest z tego materiału. Kod i nazwa muszą stać razem. */
+function toMaterial(tekst: string, nazwa: string): boolean {
+  const slowa = naSlowa(nazwa);
+  return !!slowa.length && (doslownie(tekst, nazwa) || obok(tekst, slowa));
+}
+
 /** Czy wszystkie słowa frazy stoją w tekście, mimo polskiej odmiany.
  *
  *  Cennik nazywa produkt „Żaluzje drewniane", a pozycję pisze się „Żaluzja
@@ -186,13 +226,22 @@ function odmiana(tekst: string, fraza: string): boolean {
  *  pasuje na jedno i na drugie. Jedna siatka cennika bywa wspólna dla dwóch
  *  materiałów i bez tego nie dałoby się jej opisać, nie łapiąc przy okazji
  *  cudzych produktów.
+ *
+ *  Plus wymaga, by słowa stały obok siebie: „kaseta+czarna" łapie „czarną
+ *  kasetę", ale nie „kaseta biała, tkanina czarna".
  */
 function zawieraFraze(tekst: string, fraza: string): boolean {
   return fraza
     .split('|')
     .map((f) => f.trim())
     .filter(Boolean)
-    .some((f) => doslownie(tekst, f) || odmiana(tekst, f));
+    .some((f) => {
+      if (f.includes('+')) return obok(tekst, f.split('+').flatMap(naSlowa), true);
+      if (doslownie(tekst, f)) return true;
+      const slowa = naSlowa(f);
+      // „Mini 19" to jedna nazwa — 19 z innego miejsca opisu jej nie dopełnia
+      return slowa.length > 1 && slowa.some((s) => /^\d+$/.test(s)) ? obok(tekst, slowa) : odmiana(tekst, f);
+    });
 }
 
 /** Dobiera tabelę do pozycji.
@@ -209,7 +258,12 @@ function zawieraFraze(tekst: string, fraza: string): boolean {
  *  oba pasują.
  */
 export function matchTable(item: Pick<OfferItem, 'name' | 'material'>, tables: PriceTable[]): PriceTable | null {
-  const caly = `${item.name || ''} \u00b7 ${item.material || ''}`;
+  const nazwa = bezWymiaru(item.name || '');
+  const caly = `${nazwa} \u00b7 ${bezWymiaru(item.material || '')}`;
+  // Szerokość lameli podana w nazwie rozstrzyga: „Żaluzja aluminiowa 50 mm,
+  // kolor 25" to pięćdziesiątka, choć 25 też jest lamelą z cennika.
+  const lamele = new Set((tables || []).flatMap((t) => (t.product || []).filter((f) => /^\d+$/.test(f))));
+  const lamelaWNazwie = naSlowa(nazwa).some((s) => lamele.has(s.replace(/mm$/, '')));
   let najlepsza: PriceTable | null = null;
   let najlepszyWynik = 0;
 
@@ -217,13 +271,15 @@ export function matchTable(item: Pick<OfferItem, 'name' | 'material'>, tables: P
     const czlony = (t.product || []).map((f) => String(f).trim()).filter(Boolean);
     const kody = (t.materials || []).filter((k) => k.trim());
 
-    if (czlony.length && !czlony.every((f) => zawieraFraze(caly, f))) continue;
+    const gdzie = (f: string) => (lamelaWNazwie && lamele.has(f) ? nazwa : caly);
+    if (czlony.length && !czlony.every((f) => zawieraFraze(gdzie(f), f))) continue;
     if ((t.excludes || []).some((f) => zawieraFraze(caly, f))) continue;
-    const pasujeKod = kody.some((k) => zawieraFraze(caly, k));
-    if (kody.length && !pasujeKod) continue;
+    // Dłuższa nazwa jest pewniejsza: „A-600 FR" to grupa B, choć zawiera „A 600"
+    const kod = Math.max(0, ...kody.filter((k) => toMaterial(caly, k)).map((k) => naSlowa(k).length));
+    if (kody.length && !kod) continue;
 
     // Tabela bez żadnego warunku łapie wszystko, ale najsłabiej — ostatnia deska ratunku
-    const wynik = czlony.length * 2 + (pasujeKod ? 10 : 0) || 1;
+    const wynik = czlony.length * 2 + (kod ? 10 + kod / 10 : 0) || 1;
     if (wynik > najlepszyWynik) {
       najlepszyWynik = wynik;
       najlepsza = t;
@@ -308,12 +364,26 @@ export type StatusWyceny =
 export interface WycenaPozycji {
   status: StatusWyceny;
   cost?: number;
+  /** Narzut producenta na tkaninę droższą niż jej grupa */
+  narzut?: PriceSurcharge;
   /** Kwota z wydruku producenta, gdy kratka była błędna i ją poprawiliśmy */
   printed?: number;
   wymiar?: Wymiar;
   table?: PriceTable;
   cellWidth?: number;
   cellHeight?: number;
+}
+
+const NARZUT = 'Tkanina ';
+
+/** Dopłata za tkaninę droższą niż jej grupa, z kwotą od podanej ceny. */
+export function narzutTkaniny(material: string, percent: number, cena: number): PriceSurcharge {
+  return { name: NARZUT + material, percent, amount: Math.round(cena * percent) / 100 };
+}
+
+/** Czy to narzut tkaniny, a nie dopłata wybrana przez człowieka. */
+export function jestNarzutem(d: PriceSurcharge): boolean {
+  return d.name.startsWith(NARZUT) && typeof d.percent === 'number';
 }
 
 /** Ile kosztuje nas ta pozycja według cennika. */
@@ -334,9 +404,12 @@ export function priceItem(
       wymiar.width > Math.max(...(table.widths || [0])) || wymiar.height > Math.max(...(table.heights || [0]));
     return { status: zaDuzy ? 'poza-tabela' : 'brak-ceny', wymiar, table };
   }
+  const opis = `${bezWymiaru(item.name || '')} \u00b7 ${bezWymiaru(item.material || '')}`;
+  const drozsza = (table.materialExtras || []).find((m) => toMaterial(opis, m.material));
   return {
     status: 'ok',
     cost: odczyt.cost,
+    ...(drozsza ? { narzut: narzutTkaniny(drozsza.material, drozsza.percent, odczyt.cost) } : {}),
     wymiar,
     table,
     cellWidth: odczyt.cellWidth,

@@ -47,6 +47,12 @@ const WYKLUCZENIA: Record<string, string[]> = {
   'zaluzje-alu-50': ['VENUS']
 };
 
+/* Kolory kaset UNI z droższych cenników. Kolor musi stać przy słowie „kaseta"
+   albo „UNI": sama tkanina w orzechowym kolorze nie zmienia ceny kasety. */
+const przyKasecie = (kolory: string[]) =>
+  kolory.flatMap((k) => ['kaseta', 'UNI'].map((s) => [s, ...k.split(' ')].join('+'))).join('|');
+const UNI_DREWNO = `drewnopodobne|anoda|${przyKasecie((uniDrewno as { kolory: string[] }).kolory)}`;
+
 const CZLONY: Record<string, string[]> = {
   'rolety-mini-19': ['Mini 19'],
   'rolety-midi-25': ['Midi 25'],
@@ -54,14 +60,14 @@ const CZLONY: Record<string, string[]> = {
   'rolety-rt-40-45': ['RT 40/45'],
   'rolety-kasetowe-uni': ['UNI'],
   'rolety-kasetowe-uni-antracyt': ['UNI', 'antracyt'],
-  'rolety-kasetowe-uni-drewno': ['UNI', 'drewnopodobne'],
+  'rolety-kasetowe-uni-drewno': ['UNI', UNI_DREWNO],
   'decolux-bialy': ['DECOLUX'],
   'decolux-drewno': ['DECOLUX', 'sosna'],
   'dn-mini-19': ['dzień-noc', 'Mini 19'],
   'dn-midi-32': ['dzień-noc', 'Midi 32'],
   'dn-uni-bialy': ['dzień-noc', 'UNI'],
-  'dn-uni-antracyt': ['dzień-noc', 'UNI', 'antracyt'],
-  'dn-uni-drewno': ['dzień-noc', 'UNI', 'drewnopodobne'],
+  'dn-uni-antracyt': ['dzień-noc', 'UNI', `antracyt|${przyKasecie(['czarny'])}`],
+  'dn-uni-drewno': ['dzień-noc', 'UNI', UNI_DREWNO],
   'zaluzje-drewno-25': ['żaluzje', 'drewniane|bambusowe', '25'],
   'zaluzje-drewno-50': ['żaluzje', 'drewniane|bambusowe', '50'],
   'zaluzje-alu-16': ['żaluzje', 'aluminiowe', '16'],
@@ -216,6 +222,7 @@ function doplatyPliku(p: PlikCen): PriceSurcharge[] {
 function zbuduj(): PriceTable[] {
   const tabele: PriceTable[] = [];
   for (const p of PLIKI) {
+    const drozsze = materialyDla(p.id).filter((m) => m.procent);
     const czlony = CZLONY[p.id] || [];
     const doplaty = doplatyPliku(p);
     for (const [litera, ceny] of Object.entries(p.siatki)) {
@@ -228,6 +235,9 @@ function zbuduj(): PriceTable[] {
         product: czlony,
         excludes: WYKLUCZENIA[p.id] || [],
         materials: materialyGrupy(p.kategoria, litera),
+        ...(drozsze.some((m) => m.grupa === litera)
+          ? { materialExtras: drozsze.filter((m) => m.grupa === litera).map((m) => ({ material: m.nazwa, percent: m.procent! })) }
+          : {}),
         widths: szerokosci,
         heights: p.wysokosci,
         prices,

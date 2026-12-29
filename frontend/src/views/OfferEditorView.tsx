@@ -49,8 +49,9 @@ import { printOffer, savePdfOffer, emailOffer } from '../lib/offerActions';
 import { computeOfferNumberFor } from '../lib/numbering';
 import { photoFor } from '../lib/photos';
 import { priceTablesFor } from '../lib/cennik';
-import { domyslna, pozycjaDoOpcji, pozycjaZKonfiguracji, przeliczSkonfigurowana, wycen } from '../lib/konfigurator';
-import { dimensionConflict, formatCm, itemDimensions, opiszWycene, priceItem, surchargeAmount } from '../lib/pricing';
+import { domyslna, pozycjaDoOpcji, pozycjaZKonfiguracji, wycen } from '../lib/konfigurator';
+import { dimensionConflict, formatCm, itemDimensions, jestNarzutem, opiszWycene, priceItem, surchargeAmount } from '../lib/pricing';
+import { poZmianieWymiaru, przeliczPozycje, przeliczWOpcji, zCenaReczna } from '../lib/offerPricing';
 import { autoSpecFor, matchSpecTemplate, uzyteczneWiersze } from '../lib/specTemplates';
 import { useEditorShortcuts } from '../hooks/useEditorShortcuts';
 import { useActionState } from '../hooks/useActionState';
@@ -214,37 +215,7 @@ export default function OfferEditorView({
 
   // --- cennik producenta ---
   const tabeleCennika = priceTablesFor(state.priceTables);
-
-  /** Przelicza pozycję po cenniku: cenę i kwoty zaznaczonych dopłat.
-   *
-   *  Cena wpisana ręcznie jest nietykalna — podstawiamy tylko wtedy, gdy pole
-   *  jest puste albo poprzednia kwota też pochodzi z cennika. Dopłaty liczymy
-   *  od nowa po każdej zmianie wymiaru, bo profil montażowy rośnie z szerokością. */
-  const przelicz = (poz: OfferItem): OfferItem => {
-    // Pozycja z konfiguratora wie, z której tabeli powstała. Gdy ktoś zmieni
-    // jej produkt, traci to wskazanie i liczy się jak każda inna.
-    const zKonfiguratora = przeliczSkonfigurowana(poz, state.priceTables);
-    if (zKonfiguratora) return zKonfiguratora;
-    const { config: _config, priceTable: _tabela, ...it } = poz;
-    const wycena = priceItem(it, tabeleCennika);
-    const wymiar = itemDimensions(it);
-    const dostepne = wycena.table?.surcharges || [];
-    const doplaty = (it.surcharges || []).map((d) => {
-      const wzorzec = dostepne.find((x) => x.name === d.name);
-      if (!wzorzec) return d;
-      // dopłata procentowa liczy się od ceny pozycji, więc podajemy ją obok wymiaru
-      const kwota = surchargeAmount(wzorzec, wymiar, parseNumber(it.unitPrice));
-      return kwota === null ? d : { ...wzorzec, amount: kwota };
-    });
-
-    const reczna = String(it.unitPrice || '').trim() !== '' && it.priceSource !== 'cennik';
-    if (reczna) return { ...it, surcharges: doplaty };
-    if (wycena.status !== 'ok' || typeof wycena.cost !== 'number') {
-      // kwota z cennika przestała obowiązywać — czyścimy ją, zamiast zostawiać starą
-      return { ...it, unitPrice: '', priceSource: undefined, surcharges: doplaty };
-    }
-    return { ...it, unitPrice: String(wycena.cost), priceSource: 'cennik', surcharges: doplaty };
-  };
+  const przelicz = (poz: OfferItem) => przeliczPozycje(poz, state.priceTables);
 
   /** Jedna pozycja po naniesieniu poprawki — razem z przeliczeniem z cennika.
    *  `opis` podaje, czym pozycja jest naprawdę: w grupie opcji wymiar siedzi
@@ -253,8 +224,7 @@ export default function OfferEditorView({
     // pozycja prosto z konfiguratora jest już wyceniona
     if (patch.config) return { ...it, ...patch };
     // ręczna zmiana ceny odbiera cennikowi prawo do jej nadpisywania
-    const zrodlo = 'unitPrice' in patch ? { priceSource: undefined } : {};
-    const nowa = { ...it, ...patch, ...zrodlo };
+    const nowa = 'unitPrice' in patch ? zCenaReczna({ ...it, ...patch }) : { ...it, ...patch };
     // wymiar bierze się także z pól specyfikacji, więc ich zmiana
     // musi przeliczyć cenę tak samo jak poprawka opisu pozycji
     const zmianaOpisu = 'name' in patch || 'material' in patch || 'spec' in patch;
@@ -264,15 +234,7 @@ export default function OfferEditorView({
       // są wspólne dla wszystkich opcji. Tu liczymy już tylko cenę — z pełnego
       // opisu (wymiar ze szkieletu, materiał z opcji), ale zapisujemy wyłącznie
       // to, co do opcji należy.
-      const wyceniona = przelicz({ ...nowa, material: fullOptionItem(opis, nowa).material, spec: opis.spec });
-      return {
-        ...nowa,
-        unitPrice: wyceniona.unitPrice,
-        priceSource: wyceniona.priceSource,
-        surcharges: wyceniona.surcharges,
-        config: wyceniona.config,
-        priceTable: wyceniona.priceTable
-      };
+      return przeliczWOpcji(nowa, opis, state.priceTables);
     }
     // Szablon przypisany do produktu wchodzi przed wyceną: jego wiersze
     // mogą nieść wymiar, a wtedy cena ma się policzyć od razu z nich.
@@ -305,7 +267,8 @@ export default function OfferEditorView({
     const items = g.items.map((it, j) => (j === ii ? { ...it, ...doSzkieletu } : it));
     const options = (g.options || []).map((o) =>
       o.id !== biezaca.id
-        ? o
+        ? // wymiar jest wspólny, więc jego zmiana zmienia cenę każdej opcji
+          { ...o, items: o.items.map((it, j) => (j === ii ? poZmianieWymiaru(it, g.items[ii], items[ii], state.priceTables) : it)) }
         : { ...o, items: o.items.map((it, j) => (j === ii ? poPoprawce(it, doOpcji, items[ii]) : it)) }
     );
     const zmieniona = syncOptions({ ...g, items, options });
@@ -1153,10 +1116,16 @@ export default function OfferEditorView({
                       {it.config ? 'Zmień w konfiguratorze' : 'Skonfiguruj'}
                     </button>
                     {!isItemEmpty(it) && !(it.config && !it.priceTable) && (() => {
-                      const wycena = priceItem(it, tabeleCennika);
+                      // w grupie opcji wymiar siedzi w szkielecie, a nie w samej opcji
+                      const pelna = opcyjna
+                        ? { ...fullOptionItem(g.items[ii], it), spec: g.items[ii].spec, priceTable: it.priceTable }
+                        : it;
+                      const wycena = priceItem(pelna, tabeleCennika);
                       const doplaty = wycena.table?.surcharges || [];
-                      const wymiar = itemDimensions(it);
+                      const wymiar = itemDimensions(pelna);
+                      const narzut = (it.surcharges || []).find(jestNarzutem);
                       const wybrane = it.surcharges || [];
+                      const zaznaczone = wybrane.filter((d) => !jestNarzutem(d)).length;
                       return (
                         <div className="item-cennik" data-testid={`offer-cennik-${gi}-${ii}`}>
                           <span className={wycena.status === 'ok' ? 'cennik-ok' : 'cennik-brak'}>
@@ -1176,10 +1145,15 @@ export default function OfferEditorView({
                               </div>
                             );
                           })()}
+                          {narzut && (
+                            <div className="cennik-ok" data-testid={`offer-narzut-${gi}-${ii}`}>
+                              {narzut.name}: +{narzut.percent}% ceny grupy, czyli {formatMoney(narzut.amount || 0)} na sztuce
+                            </div>
+                          )}
                           {doplaty.length > 0 && (
                             <details className="cennik-doplaty">
                               <summary data-testid={`offer-doplaty-${gi}-${ii}`}>
-                                Dopłaty{wybrane.length ? ` (${wybrane.length})` : ''}
+                                Dopłaty{zaznaczone ? ` (${zaznaczone})` : ''}
                               </summary>
                               {doplaty.map((d, di) => {
                                 const kwota = surchargeAmount(d, wymiar, parseNumber(it.unitPrice));

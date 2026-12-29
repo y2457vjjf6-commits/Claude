@@ -3,7 +3,7 @@ name: Budowa Windows EXE
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/wztek-app-requirements-an0qwl]
+    branches: [main, claude/wztek-app-requirements-an0qwl, claude/lucid-davinci-tmuus1]
 
 permissions:
   contents: write

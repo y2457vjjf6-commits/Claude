@@ -237,22 +237,21 @@ export default function OffersView(props: Props) {
                       onToggle={zaznaczanie.wszystkie}
                     />
                   </th>
-                  <SortableTh label="Data" sortKey="data" sort={sort} onSort={sortuj} style={{ width: 118 }} />
+                  <SortableTh label="Data" sortKey="data" sort={sort} onSort={sortuj} className="kol-data" />
                   <SortableTh label="Klient" sortKey="klient" sort={sort} onSort={sortuj} />
-                  <SortableTh label="Wartość" sortKey="wartosc" sort={sort} onSort={sortuj} className="th-num" style={{ width: 130 }} />
+                  <SortableTh label="Wartość" sortKey="wartosc" sort={sort} onSort={sortuj} className="th-num kol-kwota" />
                   {kolumnaMarzy && (
                     <SortableTh
                       label="Marża"
                       sortKey="marza"
                       sort={sort}
                       onSort={sortuj}
-                      className="th-num th-internal"
-                      style={{ width: 128 }}
+                      className="th-num th-internal kol-kwota"
                     />
                   )}
-                  <SortableTh label="Status" sortKey="status" sort={sort} onSort={sortuj} style={{ width: 170 }} />
-                  <th style={{ width: 122 }}>Stan</th>
-                  <th className="th-actions" style={{ width: 138 }}>Akcje</th>
+                  <SortableTh label="Status" sortKey="status" sort={sort} onSort={sortuj} className="kol-status" />
+                  <th className="kol-stan kol-drugorzedna">Stan</th>
+                  <th className="th-actions kol-akcje">Akcje</th>
                 </tr>
               </thead>
               <tbody>
@@ -423,7 +422,7 @@ function Row({
       <td>
         <StatusMenu status={o.status} onChange={(s) => onStatusChange(o, s)} testId={`offer-status-${o.id}`} />
       </td>
-      <td>
+      <td className="kol-drugorzedna">
         <DocState printedAt={o.printedAt} emailedAt={o.emailedAt} emailedTo={o.emailedTo} />
       </td>
       <td>

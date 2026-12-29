@@ -4209,19 +4209,30 @@ fieldset.field > legend {
 .kol-etap { width: 180px; }
 .kol-postep { width: 170px; }
 .kol-akcje { width: 138px; }
+.kol-kwota { width: 130px; }
+.kol-status { width: 170px; }
+.kol-nip { width: 150px; }
+.kol-email { width: 250px; }
 
 @media (max-width: 1180px) {
   .table th,
   .table td {
-    padding-left: var(--sp-3);
-    padding-right: var(--sp-3);
+    padding-left: 10px;
+    padding-right: 10px;
   }
 
-  /* Liczba pozycji ustępuje pierwsza — jest też w podglądzie dokumentu */
-  .kol-dodatkowa {
+  /* Ustępuje to, co widać też gdzie indziej: liczba pozycji i kod firmy
+     są po otwarciu wiersza, a stan wysyłki oferty powtarza jej status. */
+  .kol-dodatkowa,
+  .kol-drugorzedna {
     display: none;
   }
 
+  .kol-kwota { width: 106px; }
+  .kol-status { width: 158px; }
+  .kol-nip { width: 128px; }
+  .kol-email { width: 190px; }
+  .kol-akcje { width: 122px; }
   .kol-numer { width: 116px; }
   .kol-data { width: 100px; }
   .kol-zamowienie { width: 124px; }
@@ -4545,4 +4556,16 @@ fieldset.field > legend {
   .kol-termin { width: 112px; }
   .kol-etap { width: 128px; }
   .kol-postep { width: 116px; }
+}
+
+/* Najmniejsze okno programu (980 px): kolumna akcji musi zostać w całości */
+@media (max-width: 1040px) {
+  .table th,
+  .table td {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+
+  .kol-nip { width: 112px; }
+  .kol-email { width: 172px; }
 }

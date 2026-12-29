@@ -169,11 +169,11 @@ export default function ContractorsView({ state, onPersist, toast, onMailing }: 
             <thead>
               <tr>
                 <SortableTh label="Firma / Imię" sortKey="firma" sort={sort} onSort={sortuj} />
-                <SortableTh label="NIP" sortKey="nip" sort={sort} onSort={sortuj} style={{ width: 150 }} />
+                <SortableTh label="NIP" sortKey="nip" sort={sort} onSort={sortuj} className="kol-nip" />
                 <SortableTh label="Adres" sortKey="adres" sort={sort} onSort={sortuj} />
-                <SortableTh label="E-mail" sortKey="email" sort={sort} onSort={sortuj} style={{ width: 250 }} />
-                <SortableTh label="Kod" sortKey="kod" sort={sort} onSort={sortuj} style={{ width: 84 }} />
-                <th className="th-actions" style={{ width: 150 }}>Akcje</th>
+                <SortableTh label="E-mail" sortKey="email" sort={sort} onSort={sortuj} className="kol-email" />
+                <SortableTh label="Kod" sortKey="kod" sort={sort} onSort={sortuj} className="kol-dodatkowa" />
+                <th className="th-actions kol-akcje">Akcje</th>
               </tr>
             </thead>
             <tbody>
@@ -386,7 +386,7 @@ function ContractorRow({ contractor: c, kolejnosc, onOpen, onDelete }: RowProps)
         <span title={c.email}>{c.email}</span>
         {c.email && <CopyButton tekst={c.email} co="e-mail" testId={`copy-email-${c.id}`} />}
       </td>
-      <td className="num">{c.code || contractorCode(c.name)}</td>
+      <td className="num kol-dodatkowa">{c.code || contractorCode(c.name)}</td>
       <td>
         <div className="row-actions">
           <button className="btn btn-small btn-light" data-testid={`contractor-edit-${c.id}`} onClick={() => onOpen(c)}>

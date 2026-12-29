@@ -6,7 +6,7 @@ wszystkie dane zapisywane są lokalnie na komputerze.
 
 ## Funkcje
 
-- **Wystawianie WZ** według firmowego wzoru — wydruk czarno-biały 1:1 z szablonem
+- **Wystawianie WZ** według firmowego wzoru, w kolorach firmy albo czarno-biały
   (nagłówek Lechrol, data/miejsce/nr zamówienia, sprzedawca i odbiorca, tabela pozycji
   z minimum 12 wierszami, uwagi, podpisy, stopka).
 - **Automatyczna numeracja**: `<miesiąc×10><nr kolejny>/<pierwsza i ostatnia litera odbiorcy>/<rok>`,
@@ -53,8 +53,14 @@ wszystkie dane zapisywane są lokalnie na komputerze.
     z listy ofert,
   - wydruk, PDF i e-mail z kopią na adres firmowy; nazwa pliku w formacie
     `Oferta_cenowa_25.09.2026_Akacjowa_12_Koczargi_Stare.pdf`.
-- **Ciemny motyw** (domyślny) z przełącznikiem jasny/ciemny w pasku górnym;
-  wybór jest zapamiętywany. Wydruk zawsze pozostaje czarno-biały na białym tle.
+- **Konfigurator produktów** — osłona składana krok po kroku z podglądem okna
+  i ceną z cennika na żywo, zestaw kilku okien i oferta jednym przyciskiem
+  ([docs/konfigurator.md](docs/konfigurator.md)).
+- **Wysyłka masowa** — jedna wiadomość do wielu firm, każda osobno, a po
+  wszystkim potwierdzenie z listą na główny adres firmy
+  ([docs/wysylka-masowa.md](docs/wysylka-masowa.md)).
+- **Wygląd** — trzy palety programu w jasnym i ciemnym motywie oraz osobny
+  wybór kolorów dokumentów ([docs/wyglad.md](docs/wyglad.md)).
 
 ## Uruchomienie (dla programisty)
 

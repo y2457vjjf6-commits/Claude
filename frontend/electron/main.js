@@ -301,6 +301,9 @@ function describeSmtpError(err) {
   if (code === 'EAUTH') {
     return 'Serwer odrzucił login lub hasło. Sprawdź, czy jako login podajesz pełny adres e-mail.';
   }
+  if (code === 'EENVELOPE') {
+    return 'Serwer odrzucił adres odbiorcy: ' + String(err.response || msg);
+  }
   if (code === 'ENOTFOUND' || code === 'EDNS') {
     return 'Nie znaleziono takiego serwera. Sprawdź pisownię adresu serwera SMTP.';
   }

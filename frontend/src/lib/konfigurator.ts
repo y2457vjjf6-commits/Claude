@@ -403,6 +403,7 @@ export function wykluczajace(nazwa: string): string {
    klient dostaje, więc te nazwy podmieniamy — sama dopłata zachowuje nazwę
    z cennika, bo po niej jest rozpoznawana przy przeliczaniu. */
 const LUDZKIE: Record<string, string> = {
+  'Drabinka taśmowa (tylko drewno)': 'Drabinka taśmowa',
   'Dopłata za kasetę': 'Kaseta',
   'Dopłata do profilu montażowego': 'Profil montażowy',
   'Dopłata za opcję 2 i 3, zależna od szerokości': 'Wykonanie w opcji 2 lub 3',

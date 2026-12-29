@@ -61,8 +61,16 @@ const DUZO_ADRESATOW = 50;
 const rozmiar = (b: number) =>
   b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 
+/** Dopełniacz: „do 1 osoby", „do 4 osób". */
 function osobOdmiana(n: number): string {
   return n === 1 ? 'osoby' : 'osób';
+}
+
+/** „Wiadomość dostanie 1 osoba", „dostaną 4 osoby", „dostanie 5 osób". */
+function ktoDostanie(n: number): string {
+  const kilka = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  if (n === 1) return 'Wiadomość dostanie 1 osoba.';
+  return kilka ? `Wiadomość dostaną ${n} osoby.` : `Wiadomość dostanie ${n} osób.`;
 }
 
 export default function MailingView(props: Props) {
@@ -394,7 +402,7 @@ export default function MailingView(props: Props) {
 
       <div className="mailing-send">
         <p className="muted" data-testid="mailing-summary">
-          {doWyslania.length ? `Wiadomość dostanie ${doWyslania.length} ${osobOdmiana(doWyslania.length)}.` : 'Nikt nie jest jeszcze wybrany.'}{' '}
+          {doWyslania.length ? ktoDostanie(doWyslania.length) : 'Nikt nie jest jeszcze wybrany.'}{' '}
           {glowny ? <>Potwierdzenie: <strong>{glowny}</strong></> : (
             <button className="link-btn" onClick={onOpenMailSettings}>Ustaw główny adres na potwierdzenia</button>
           )}

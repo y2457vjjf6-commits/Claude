@@ -1,4 +1,4 @@
-import { Settings, WZDocument } from '../types';
+import { DocColor, Settings, WZDocument } from '../types';
 import { LOGO_LECHROL } from '../assets/logo';
 
 export function esc(str: unknown): string {
@@ -7,6 +7,13 @@ export function esc(str: unknown): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/** Klasa z kolorami dokumentu (Ustawienia → Wygląd). Nieznana wartość z cudzej
+ *  kopii zapasowej daje kolory firmowe, a nie dokument bez kolorów. */
+export function klasaKoloru(settings: Pick<Settings, 'docColor'>): string {
+  const znane: DocColor[] = ['lechrol', 'morska', 'mono'];
+  return `dk dk-${znane.includes(settings.docColor as DocColor) ? settings.docColor : 'lechrol'}`;
 }
 
 export function formatDatePl(dateStr: string): string {
@@ -23,6 +30,8 @@ export function formatDateTimePl(iso?: string): string {
   return `${dwie(d.getDate())}.${dwie(d.getMonth() + 1)}.${d.getFullYear()}, ${dwie(d.getHours())}:${dwie(d.getMinutes())}`;
 }
 
+/** Tyle wierszy ma zawsze tabela WZ — puste służą do dopisania pozycji ręcznie
+ *  przy wydawaniu towaru. Dwanaście mieści się z podpisami na jednej stronie. */
 const MIN_PRINT_ROWS = 12;
 
 export function buildPrintHtml(doc: WZDocument, settings: Settings): string {
@@ -35,7 +44,7 @@ export function buildPrintHtml(doc: WZDocument, settings: Settings): string {
       (it, i) => `
     <tr>
       <td class="col-lp">${i + 1}</td>
-      <td>${esc(it.name)}</td>
+      <td class="col-name">${esc(it.name)}</td>
       <td class="col-order">${esc(it.order)}</td>
       <td class="col-unit">${esc(it.unit)}</td>
       <td class="col-qty">${esc(it.qty)}</td>
@@ -44,7 +53,7 @@ export function buildPrintHtml(doc: WZDocument, settings: Settings): string {
     .join('');
 
   return `
-  <div class="wz-doc">
+  <div class="wz-doc ${klasaKoloru(settings)}">
     <div class="wz-header">
       <div>
         <div class="wz-logo"><img src="${LOGO_LECHROL}" alt="LECHROL"></div>

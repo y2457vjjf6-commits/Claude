@@ -22,6 +22,75 @@ export interface Contractor {
   code?: string;
   /** Pracownicy firmy — podpowiadani w polu „Kto odebrał” */
   employees?: Employee[];
+  /** Zgoda na wiadomości handlowe: kiedy i skąd ją mamy. Bez niej kontrahent
+   *  nie dostaje wysyłek oznaczonych jako handlowe. */
+  marketingConsent?: { at: string; source: string };
+  /** Poprosił, żeby do niego nie pisać — wysyłki masowe go omijają */
+  noMailing?: boolean;
+}
+
+/** Wysyłka informacyjna (np. przerwa urlopowa) albo handlowa (promocja).
+ *  Handlowa idzie wyłącznie do osób z odnotowaną zgodą. */
+export type MailingKind = 'informacyjna' | 'handlowa';
+
+export interface MailingPerson {
+  name: string;
+  email: string;
+}
+
+/** Ślad po wysyłce masowej — zostaje w danych jako dowód, co i do kogo poszło. */
+export interface MailingLog {
+  id: string;
+  /** Kiedy skończono (ISO) */
+  at: string;
+  kind: MailingKind;
+  subject: string;
+  body: string;
+  /** Kto wysłał; puste, gdy program działa bez kont */
+  by?: string;
+  attachments?: string[];
+  sent: MailingPerson[];
+  failed: (MailingPerson & { error: string })[];
+  skipped: { name: string; reason: string }[];
+  /** Przerwano przed końcem — ręcznie albo przez błąd logowania do skrzynki */
+  stopped?: string;
+  /** Raport na główny adres firmy */
+  confirmation: { to: string; ok: boolean; error?: string };
+}
+
+/** Wybory z konfiguratora — zapisane przy pozycji, żeby dało się do nich wrócić. */
+export interface ProductConfig {
+  /** Rodzina produktów, np. „rolety-kasetowe" */
+  product: string;
+  /** Model w rodzinie, np. „uni" */
+  model: string;
+  /** Kolor osprzętu — przy części modeli decyduje o tabeli cennika */
+  color: string;
+  /** Tkanina z listy cennika; pusta = wybrano samą grupę */
+  fabric: string;
+  /** Grupa cenowa materiału */
+  group: string;
+  /** Wybory bez wpływu na cenę: strona sterowania, montaż… */
+  choices: Record<string, string>;
+  /** Zaznaczone dopłaty z cennika — po nazwach */
+  extras: string[];
+  /** Numer albo opis wzoru wpisany ręcznie */
+  pattern: string;
+  /** Kolor tkaniny w podglądzie — tylko do obejrzenia, nie trafia na dokument */
+  previewColor: string;
+  width: string;
+  height: string;
+  qty: string;
+  /** Cena wpisana ręcznie — dla produktów, których nie ma w cenniku */
+  manualPrice: string;
+}
+
+/** Konfiguracja zapisana pod nazwą, do ponownego użycia. */
+export interface SavedConfig {
+  id: string;
+  name: string;
+  config: ProductConfig;
+  createdAt: string;
 }
 
 export interface DocContractor {
@@ -133,8 +202,18 @@ export interface ProductPhoto {
   dataUrl: string;
 }
 
+/** Paleta kolorów interfejsu — opisy w lib/palety.ts, kolory w index.css */
+export type Palette = 'lechrol' | 'morska' | 'niebieska';
+
+/** Kolorystyka drukowanych dokumentów (oferta, WZ, zlecenie) */
+export type DocColor = 'lechrol' | 'morska' | 'mono';
+
 export interface Settings {
   theme: 'light' | 'dark';
+  /** Paleta interfejsu; brak = „lechrol” */
+  palette?: Palette;
+  /** Kolorystyka wydruków i PDF-ów; brak = „lechrol” */
+  docColor?: DocColor;
   seller: Seller;
   place: string;
   smtp: Smtp;
@@ -198,6 +277,10 @@ export interface AppState {
   stageEvents?: StageEvent[];
   /** Konta pracowników. Pusta lista = program działa bez logowania, jak dotąd. */
   users?: UserAccount[];
+  /** Historia wysyłek masowych, od najnowszej */
+  mailings?: MailingLog[];
+  /** Zapisane konfiguracje produktów */
+  savedConfigs?: SavedConfig[];
 }
 
 /** Dopłata do pozycji: albo stała kwota, albo kwota odczytana z progów
@@ -253,7 +336,7 @@ export interface PriceTable {
 
 export type ViewName =
   | 'list' | 'edit' | 'offers' | 'offerEdit' | 'orders' | 'orderEdit' | 'board'
-  | 'prices' | 'contractors' | 'reports' | 'settings';
+  | 'prices' | 'contractors' | 'reports' | 'settings' | 'configurator' | 'mailing';
 
 export type AskConfirm = (message: string, opts?: { confirmLabel?: string; danger?: boolean }) => Promise<boolean>;
 
@@ -277,6 +360,18 @@ declare global {
         text: string;
         filename: string;
       }) => Promise<{ ok: boolean; error?: string }>;
+      /** Zwykła wiadomość bez dokumentu PDF — wysyłka masowa i raporty.
+       *  `files` to identyfikatory z `pickAttachments`, nie ścieżki. */
+      sendMail: (payload: {
+        smtp: Smtp;
+        to: string;
+        subject: string;
+        text: string;
+        files?: string[];
+        generated?: { filename: string; content: string }[];
+        unsubscribe?: string;
+      }) => Promise<{ ok: boolean; error?: string; code?: string }>;
+      pickAttachments: () => Promise<{ id: string; name: string; size: number }[]>;
       testEmail: (smtp: Smtp) => Promise<{ ok: boolean; error?: string }>;
       /** Sprawdza połączenie ze skrzynką odbiorczą, nic nie pobierając */
       mailTest: (
@@ -350,6 +445,11 @@ export interface OfferItem {
   /** Dopłaty doliczone do tej pozycji. Zapisujemy je z kwotą, nie samą nazwą —
    *  dzięki temu wystawiona oferta nie zmieni się, gdy producent podniesie cennik. */
   surcharges?: PriceSurcharge[];
+  /** Tabela cennika wskazana przez konfigurator — ma pierwszeństwo przed
+   *  dopasowaniem po nazwie. Znika, gdy ktoś ręcznie zmieni produkt. */
+  priceTable?: string;
+  /** Konfiguracja, z której powstała pozycja */
+  config?: ProductConfig;
   /** Specyfikacja pozycji: pary „co — jakie", np. „Kolor kasety — RAL 9005".
    *  Drukowana pod nazwą, gdy oferta ma włączoną specyfikację. */
   spec?: OfferSpecRow[];

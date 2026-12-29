@@ -11,13 +11,14 @@ import {
   groupSum,
   isItemEmpty,
   itemTotal,
+  itemUnitPrice,
   offerTotals,
   offerRecipient,
   offerVat,
   offerVatRate,
   validUntil
 } from './offers';
-import { esc, formatDatePl } from './printing';
+import { esc, formatDatePl, klasaKoloru } from './printing';
 import {
   commonName,
   fullOptionItem,
@@ -34,12 +35,19 @@ import { matchPhotoOrIcon } from './photos';
  * Oferta cenowa w układzie dokumentu handlowego: sprzedawca i identyfikacja
  * dokumentu w nagłówku, odbiorca w ramce, pozycje w jednej tabeli na pełną
  * szerokość. Struktura niesie znaczenie — ramka i pasek oddzielają role,
- * a nie zdobią. Pomarańcz firmowy pojawia się wyłącznie jako akcent.
+ * a nie zdobią. Kolor firmowy zaznacza trzy miejsca: nagłówek tabeli, cenę
+ * całkowitą i tytuły sekcji; reszta zostaje czarna na białym.
  */
 
 /** Procent po polsku: 10 zostaje „10”, 7,5 nie gubi części ułamkowej. */
 function procentPl(wartosc: number): string {
   return wartosc.toLocaleString('pl-PL', { maximumFractionDigits: 2 });
+}
+
+/** Czy pozycja ma cenę. Bez niej na dokumencie stoi „—”: „0,00 zł” klient
+ *  czyta jako „gratis”, a to tylko pozycja, której nikt jeszcze nie wycenił. */
+function maCene(it: OfferItem): boolean {
+  return !!String(it.unitPrice ?? '').trim() || !!String(it.totalOverride ?? '').trim() || itemUnitPrice(it) !== 0;
 }
 
 /** Ile kolumn ma tabela pozycji przy danym układzie. */
@@ -93,7 +101,8 @@ function wierszeGrupy(g: OfferGroup, u: UkladTabeli): string {
       if (isItemEmpty(it)) return '';
       const material = String(it.material || '').trim();
       const sztuk = parseFloat(String(it.qty).replace(',', '.')) || 0;
-      const zaSztuke = sztuk ? itemTotal(it) / sztuk : itemTotal(it);
+      const zaSztuke = sztuk ? itemTotal(it) / sztuk : itemUnitPrice(it);
+      const wyceniona = maCene(it);
       const zdjecie = u.zdjecia ? matchPhotoOrIcon(it, u.zdjecia) : null;
       const spec = u.zeSpecyfikacja ? specyfikacja(it) : '';
       return `
@@ -117,9 +126,9 @@ function wierszeGrupy(g: OfferGroup, u: UkladTabeli): string {
               ${material ? `<span class="of-material">${esc(material)}</span>` : ''}
               ${spec}
             </td>
-            <td class="of-qty">${esc(it.qty)}</td>
-            <td class="of-unit">${formatMoney(zaSztuke)}</td>
-            <td class="of-price">${formatMoney(itemTotal(it))}</td>
+            <td class="of-qty">${esc(it.qty) || '—'}</td>
+            <td class="of-unit">${wyceniona ? formatMoney(zaSztuke) : '—'}</td>
+            <td class="of-price">${wyceniona && (sztuk || itemTotal(it)) ? formatMoney(itemTotal(it)) : '—'}</td>
           </tr>`;
     })
     .join('');
@@ -252,7 +261,7 @@ function tabelaOpcji(
                 return (
                   `<td class="of-opt${klasaOpcji(o)}">` +
                   (wlasnaNazwa ? `<span class="of-opt-product">${esc(wlasnaNazwa)}</span>` : '') +
-                  `<span class="of-opt-price">${formatMoney(itemTotal(poz))}</span>` +
+                  `<span class="of-opt-price">${maCene(poz) ? formatMoney(itemTotal(poz)) : '—'}</span>` +
                   (wlasny ? `<span class="of-opt-sub">${esc(wlasny)}</span>` : '') +
                   '</td>'
                 );
@@ -277,13 +286,13 @@ function tabelaOpcji(
     '</tr>';
 
   return `
-       <section class="of-options">
+       <section class="of-options${wiersze.length <= 6 ? ' of-keep' : ''}">
          <h2 class="of-section-title">Opcje do wyboru${podpis ? ` — ${esc(podpis)}` : ''}</h2>
          <p class="of-section-note">
            Opcje się nie sumują — przy każdej stoi cena całkowita całej oferty, policzona
            właśnie z nią. Pozostałe pozycje zamówienia zostają bez zmian.
          </p>
-         <table class="of-items of-compare">
+         <table class="of-items of-compare of-cols-${Math.min(opcje.length, 6)}">
            ${naglowek}
            <tbody>${tresc}${stopka}</tbody>
          </table>
@@ -354,7 +363,7 @@ function tabelaKompletow(bundles: OfferBundleTotal[]): string {
            Każda kolumna to jeden komplet — po jednej opcji z każdego pomieszczenia.
            Wolno też mieszać: wtedy cena wychodzi z tabel przy pomieszczeniach.
          </p>
-         <table class="of-items of-compare of-bundle-table">
+         <table class="of-items of-compare of-bundle-table of-cols-${Math.min(bundles.length, 6)}">
            <thead>
              <tr>
                <th class="of-name">Pomieszczenie</th>
@@ -598,7 +607,7 @@ export function buildOfferHtml(offer: Offer, settings: Settings): string {
     .join('  ·  ');
 
   return `
-  <div class="of-doc" data-pagina="${esc(pagina)}">
+  <div class="of-doc ${klasaKoloru(settings)}" data-pagina="${esc(pagina)}">
     <header class="of-top">
       <div class="of-seller">
         <img class="of-mark" src="${LOGO_LECHROL}" alt="LECHROL">

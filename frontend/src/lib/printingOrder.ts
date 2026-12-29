@@ -9,7 +9,7 @@ import type { ProductionOrder, Settings, Stage, StageEvent } from '../types';
 import { etapy } from './production';
 import { orderFinished, stageProtocol } from './quality';
 import { filledSpec } from './offers';
-import { formatDatePl } from './printing';
+import { formatDatePl, klasaKoloru } from './printing';
 
 function esc(tekst: string): string {
   return String(tekst ?? '')
@@ -66,7 +66,7 @@ export function buildOrderHtml(
     .join('');
 
   return `
-<article class="zl" data-pagina="Zlecenie ${esc(order.number || '')}  ·  ${esc(formatDatePl(order.date))}">
+<article class="zl ${klasaKoloru(settings)}" data-pagina="Zlecenie ${esc(order.number || '')}  ·  ${esc(formatDatePl(order.date))}">
   <header class="zl-top">
     <div>
       <div class="zl-kind">Zlecenie produkcyjne</div>

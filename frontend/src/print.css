@@ -1,4 +1,45 @@
-/* Szablon wydruku WZ — czarno-biały, odwzorowanie wzoru Lechrol, format A4 */
+/* Szablony wydruków i PDF: WZ, oferta, zlecenie. Format A4.
+
+   Wszystkie trzy biorą kolory z tych samych zmiennych --d-*, a zestaw wybiera
+   klasa dk-* na dokumencie (Ustawienia → Wygląd). Zasada wspólna: kolor pełny
+   mają tylko nagłówek tabeli i kwota do zapłaty, reszta stoi na bladym
+   zabarwieniu albo na bieli. Na drukarce czarno-białej pełny kolor wychodzi
+   ciemnoszary z białym tekstem, więc dokument zostaje czytelny także wtedy,
+   gdy ktoś zapomni przełączyć zestaw. */
+
+.dk {
+  --d-ink: #1c1917;
+  --d-mid: #57534e;
+  --d-hair: #e3dfdb;
+}
+
+.dk-lechrol {
+  --d-accent: #c2410c;
+  --d-on: #ffffff;
+  --d-head: #c2410c;
+  --d-head-on: #ffffff;
+  --d-tint: #fbeee7;
+  --d-rule: #dfb9a6;
+}
+
+.dk-morska {
+  --d-accent: #0f766e;
+  --d-on: #ffffff;
+  --d-head: #0f766e;
+  --d-head-on: #ffffff;
+  --d-tint: #e6f3f1;
+  --d-rule: #a3cbc6;
+}
+
+/* Bez pełnych czarnych pól: na laserówce smużą i zużywają toner */
+.dk-mono {
+  --d-accent: #1c1917;
+  --d-on: #1c1917;
+  --d-head: #e7e5e4;
+  --d-head-on: #1c1917;
+  --d-tint: #f5f5f4;
+  --d-rule: #a8a29e;
+}
 
 @page {
   size: A4;
@@ -23,31 +64,32 @@
 
 #print-area,
 .preview-page {
-  /* Delikatna siatka zamiast ciężkich czarnych ramek — czytelna na wydruku mono */
-  --wz-rule: #8a8a8a;        /* linie siatki tabeli i pól */
-  --wz-rule-strong: #4f4f4f; /* ramki zewnętrzne bloków */
-  --wz-rule-accent: #1f1f1f; /* kreska pod nagłówkiem firmowym */
-  --wz-head-bg: #ededed;     /* tło wiersza nagłówkowego tabeli */
+  /* Bez tego przeglądarka przy „oszczędnym” druku gubi wypełnienia */
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 
 #print-area {
   color-scheme: light;   /* dokument zawsze jasny, niezależnie od motywu aplikacji */
   background: #fff;
   color: #000;
-  font-family: Arial, "Segoe UI", Helvetica, sans-serif;
+  font-family: 'Geist Variable', 'Geist', 'Segoe UI', Arial, sans-serif;
   font-size: 10.5pt;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
 
-.wz-doc { width: 100%; }
+.wz-doc {
+  width: 100%;
+  color: var(--d-ink);
+}
 
 /* ---------- Nagłówek ---------- */
 .wz-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  border-bottom: 1.2pt solid var(--wz-rule-accent);
+  border-bottom: 2pt solid var(--d-accent);
   padding-bottom: 8pt;
   margin-bottom: 8pt;
 }
@@ -61,7 +103,7 @@
   width: auto;
 }
 
-.wz-seller-lines { font-size: 9pt; }
+.wz-seller-lines { font-size: 9pt; color: var(--d-mid); }
 
 .wz-title-block { text-align: right; }
 
@@ -74,30 +116,31 @@
   font-size: 13pt;
   font-weight: 700;
   margin: 4pt 0;
+  color: var(--d-accent);
 }
 
-.wz-subtitle { font-size: 9pt; }
+.wz-subtitle { font-size: 9pt; color: var(--d-mid); }
 
 /* ---------- Wiersz danych (data / miejsce / zamówienie) ---------- */
 .wz-meta {
   display: flex;
   gap: 0;
-  border: 0.5pt solid var(--wz-rule-strong);
+  border: 0.5pt solid var(--d-rule);
+  background: var(--d-tint);
   margin-bottom: 8pt;
 }
 
 .wz-meta-cell {
   flex: 1;
   padding: 4pt 8pt 6pt;
-  border-right: 0.5pt solid var(--wz-rule);
+  border-right: 0.5pt solid var(--d-rule);
 }
 .wz-meta-cell:last-child { border-right: none; }
 
 .wz-label {
-  font-size: 7.5pt;
-  font-weight: 700;
-  letter-spacing: 0.5pt;
-  text-transform: uppercase;
+  font-size: 8pt;
+  font-weight: 600;
+  color: var(--d-mid);
   margin-bottom: 2pt;
 }
 
@@ -112,20 +155,20 @@
 
 .wz-party {
   flex: 1;
-  border: 0.5pt solid var(--wz-rule-strong);
+  border: 0.5pt solid var(--d-rule);
   padding: 5pt 8pt 7pt;
 }
 
 .wz-party .wz-label {
-  border-bottom: 0.5pt solid var(--wz-rule);
+  border-bottom: 0.5pt solid var(--d-rule);
   padding-bottom: 3pt;
   margin-bottom: 4pt;
   font-size: 8pt;
 }
 
 .wz-party-row { display: flex; gap: 4pt; margin-top: 2pt; }
-.wz-party-key { width: 62pt; font-size: 8.5pt; color: #000; font-weight: 700; }
-.wz-party-val { flex: 1; font-size: 10pt; min-height: 12pt; }
+.wz-party-key { width: 62pt; font-size: 8.5pt; color: var(--d-mid); }
+.wz-party-val { flex: 1; min-width: 0; font-size: 10pt; min-height: 12pt; overflow-wrap: anywhere; }
 
 /* ---------- Tabela pozycji ---------- */
 .wz-items {
@@ -135,46 +178,57 @@
 }
 
 .wz-items th {
-  border: 0.5pt solid var(--wz-rule-strong);
-  background: #e8e8e8;
+  border: 0.5pt solid var(--d-head);
+  background: var(--d-head);
+  color: var(--d-head-on);
   font-size: 8.5pt;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5pt;
+  font-weight: 600;
   padding: 4pt 6pt;
   text-align: left;
 }
 
 .wz-items td {
-  border: 0.5pt solid var(--wz-rule-strong);
+  border: 0.5pt solid var(--d-rule);
   padding: 4pt 6pt;
   font-size: 10pt;
   height: 15pt;
+  vertical-align: top;
 }
+
+/* Długa lista schodzi na drugą stronę: nagłówek się powtarza, a wiersz
+   nigdy nie pęka w połowie */
+.wz-items thead { display: table-header-group; }
+.wz-items tr { break-inside: avoid; page-break-inside: avoid; }
+
+/* Nazwa bez spacji (kod katalogowy) ma się złamać, a nie rozepchnąć tabelę
+   poza kartkę razem z kolumną ilości */
+.wz-items td { overflow-wrap: anywhere; }
+.wz-items .col-qty { text-align: right; }
 
 .wz-items .col-lp { width: 26pt; text-align: center; }
 .wz-items .col-order { width: 80pt; }
 .wz-items .col-unit { width: 52pt; }
 .wz-items .col-qty { width: 58pt; }
-.wz-items td.col-lp { color: #000; }
+.wz-items td.col-lp { color: var(--d-mid); }
 
 /* ---------- Uwagi i odbiór ---------- */
 .wz-bottom {
   display: flex;
   gap: 8pt;
   margin-bottom: 20pt;
+  break-inside: avoid;
 }
 
 .wz-notes {
   flex: 1;
-  border: 0.5pt solid var(--wz-rule-strong);
+  border: 0.5pt solid var(--d-rule);
   min-height: 44pt;
   padding: 4pt 8pt 6pt;
 }
 
 .wz-received {
   width: 150pt;
-  border: 0.5pt solid var(--wz-rule-strong);
+  border: 0.5pt solid var(--d-rule);
   min-height: 44pt;
   padding: 4pt 8pt 6pt;
 }
@@ -192,23 +246,27 @@
   display: flex;
   gap: 30pt;
   margin: 26pt 10pt 14pt;
+  /* Podpisy razem z uwagami — same na drugiej stronie nic nie znaczą */
+  break-inside: avoid;
+  break-before: avoid;
 }
 
 .wz-sign {
   flex: 1;
+  color: var(--d-mid);
   text-align: center;
   font-size: 8.5pt;
   padding-top: 4pt;
-  border-top: 0.5pt solid var(--wz-rule-strong);
+  border-top: 0.5pt solid var(--d-rule);
 }
 
 /* ---------- Stopka ---------- */
 .wz-footer {
-  border-top: 0.5pt solid var(--wz-rule);
+  border-top: 0.5pt solid var(--d-rule);
   padding-top: 4pt;
   text-align: center;
   font-size: 8pt;
-  color: #333;
+  color: var(--d-mid);
 }
 
 /* ============================ Oferta cenowa ============================ */
@@ -216,7 +274,7 @@
    odbiorca w ramce, pozycje w jednej tabeli na pełną szerokość. Struktura
    niesie znaczenie — ramka i pasek oddzielają role, a nie zdobią. Etykiety
    są małe i normalne; rozstrzelone wersaliki czytają się jak szablon, nie
-   jak pismo firmy. Pomarańcz tylko jako akcent. */
+   jak pismo firmy. Kolor jak wszędzie: nagłówek tabeli i kwota końcowa. */
 
 /* Oferta ma własny margines, stąd nazwana strona.
    Sprawdzone w Electronie: printToPDF kończy się w kilka milisekund. */
@@ -227,14 +285,13 @@
 
 .of-doc {
   page: oferta;
-  --of-ink: #15171a;      /* tekst zasadniczy */
-  --of-mid: #5c6066;      /* etykiety i opisy */
-  --of-faint: #8a8f95;    /* dane drugorzędne */
-  --of-hair: #dcdfe2;     /* linie w tabeli */
-  --of-rule: #9aa0a6;     /* linie dzielące sekcje */
-  --of-ink-rule: #2b2f33; /* linie mocne */
-  --of-tint: #f4f5f6;     /* wypełnienie pasków i nagłówków */
-  --of-accent: #f15a28;   /* pomarańcz Lechrol — tylko akcent */
+  --of-ink: var(--d-ink);       /* tekst zasadniczy */
+  --of-mid: var(--d-mid);       /* etykiety i opisy */
+  --of-hair: var(--d-hair);     /* linie w tabeli */
+  --of-rule: var(--d-rule);     /* linie dzielące sekcje */
+  --of-ink-rule: var(--d-accent); /* linie mocne */
+  --of-tint: var(--d-tint);     /* wypełnienie pasków */
+  --of-accent: var(--d-accent);
 
   font-family: 'Geist Variable', 'Geist', 'Segoe UI', Arial, sans-serif;
   font-size: 9pt;
@@ -257,7 +314,7 @@
   align-items: flex-start;
   gap: 12mm;
   padding-bottom: 7pt;
-  border-bottom: 1.5pt solid var(--of-ink-rule);
+  border-bottom: 2pt solid var(--of-accent);
 }
 
 .of-mark {
@@ -284,8 +341,10 @@
 .of-ident {
   flex: none;
   min-width: 62mm;
-  border: 0.75pt solid var(--of-rule);
-  padding: 5pt 7pt 6pt;
+  max-width: 92mm;
+  border-radius: 2pt;
+  background: var(--of-tint);
+  padding: 6pt 8pt 7pt;
 }
 
 .of-kind {
@@ -299,6 +358,8 @@
   letter-spacing: -0.01em;
   line-height: 1.15;
   margin-bottom: 3pt;
+  color: var(--of-accent);
+  overflow-wrap: anywhere;
 }
 
 /* Kwota w ramce nagłówka — ta sama co w podsumowaniu, żeby klient znał cenę
@@ -309,7 +370,7 @@
 }
 
 .of-ident-rows {
-  border-top: 0.5pt solid var(--of-hair);
+  border-top: 0.5pt solid var(--of-rule);
   padding-top: 3pt;
 }
 
@@ -334,15 +395,17 @@
 
 .of-pair-value {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Odbiorca ---------- */
 
 .of-buyer {
   margin-top: 8pt;
-  padding: 6pt 8pt;
-  background: var(--of-tint);
-  border-left: 2.5pt solid var(--of-accent);
+  padding: 0 0 7pt;
+  border-bottom: 0.5pt solid var(--of-rule);
+  overflow-wrap: anywhere;
 }
 
 .of-buyer-label {
@@ -373,12 +436,21 @@
 .of-items thead th {
   font-size: 8pt;
   font-weight: 600;
-  color: var(--of-ink);
   text-align: left;
-  background: var(--of-tint);
-  border-top: 0.75pt solid var(--of-ink-rule);
-  border-bottom: 0.75pt solid var(--of-ink-rule);
-  padding: 3pt 5pt;
+  vertical-align: bottom;
+  padding: 4pt 5pt;
+}
+
+/* Kolor na `th` z klasą kolumny, bo te same klasy (of-lp, of-unit) wyciszają
+   komórki z treścią. Bez tego „Lp.” i „Cena/szt.” wychodziły bledsze od
+   sąsiadów, jakby nagłówek był niedodrukowany. */
+.of-items thead th,
+.of-items thead .of-lp,
+.of-items thead .of-unit {
+  background: var(--d-head);
+  color: var(--d-head-on);
+  font-size: 8pt;
+  font-weight: 600;
 }
 
 .of-items thead { display: table-header-group; }
@@ -389,7 +461,12 @@
   vertical-align: top;
 }
 
-.of-items tr { page-break-inside: avoid; }
+.of-items tr { break-inside: avoid; page-break-inside: avoid; }
+
+/* Pasek pomieszczenia nie zostaje sam na dole strony, bez swoich pozycji */
+.of-items .of-room { break-after: avoid; page-break-after: avoid; }
+
+.of-items .of-name { overflow-wrap: anywhere; }
 
 .of-items .of-lp {
   width: 8mm;
@@ -413,10 +490,17 @@
 /* Wbudowany rysunek produktu — schemat, nie zdjęcie. Mniejszy, bo niesie
    mniej treści, a przy dwunastu pozycjach oszczędza całą stronę. */
 .of-photo.of-icon {
-  width: 14mm;
-  max-height: 15mm;
+  width: 12mm;
+  max-height: 11mm;
   background: none;
 }
+
+/* Bez miejsca na „ogonki" liter pod obrazkiem — przy dwudziestu pozycjach
+   zbierało się z niego pół strony */
+.of-items .of-pic { line-height: 0; }
+
+/* Same rysunki schematyczne: wąska kolumna, więcej miejsca na nazwę */
+.of-items:not(:has(.of-photo:not(.of-icon))) .of-pic { width: 15mm; }
 
 .of-name-main {
   display: block;
@@ -450,9 +534,8 @@
 /* Pasek pomieszczenia — wiersz tabeli, nie element obok niej */
 .of-items .of-room td {
   background: var(--of-tint);
-  border-top: 0.5pt solid var(--of-rule);
   border-bottom: 0.5pt solid var(--of-rule);
-  padding: 3pt 5pt;
+  padding: 4pt 5pt;
   font-weight: 600;
   font-size: 8.5pt;
 }
@@ -524,7 +607,10 @@
 
 .of-section-title {
   padding-bottom: 2pt;
-  border-bottom: 1pt solid var(--of-accent);
+  border-bottom: 0.75pt solid var(--of-accent);
+  color: var(--of-accent);
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .of-section-note {
@@ -542,9 +628,17 @@
 
 .of-options {
   margin-top: 14pt;
+}
+
+/* Krótka tabela trzyma się w całości. Długa dzieli się między strony —
+   inaczej zostawiała po sobie pół pustej kartki. */
+.of-options.of-keep {
   break-inside: avoid;
   page-break-inside: avoid;
 }
+
+.of-options .of-section-note { break-after: avoid; }
+.of-options .of-opt-sum { break-after: avoid; }
 
 .of-options .of-items { margin-top: 5pt; }
 
@@ -552,6 +646,17 @@
   text-align: right;
   width: 30mm;
 }
+
+/* Im więcej opcji, tym węższe kolumny — nazwa produktu musi zachować
+   co najmniej 4 cm, inaczej łamie się po jednym słowie */
+.of-compare.of-cols-2 thead th.of-opt { width: 34mm; }
+.of-compare.of-cols-4 thead th.of-opt { width: 26mm; }
+.of-compare.of-cols-5 thead th.of-opt { width: 22mm; }
+.of-compare.of-cols-6 thead th.of-opt { width: 19mm; }
+.of-compare .of-pic { width: 16mm; }
+.of-compare.of-cols-5 .of-opt,
+.of-compare.of-cols-6 .of-opt { padding-left: 2pt; padding-right: 2pt; font-size: 8pt; }
+.of-compare .of-opt:last-child { padding-right: 5pt; }
 
 .of-opt-name {
   display: block;
@@ -564,15 +669,20 @@
   color: var(--of-mid);
   font-size: 7.5pt;
   line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+
+/* W nagłówku tło jest kolorowe — opis opcji musi być tak samo jasny */
+.of-compare thead .of-opt-sub { color: inherit; }
 
 .of-opt-tag {
   display: inline-block;
   margin-top: 1.5pt;
   padding: 0.5pt 3pt;
   border-radius: 6pt;
-  background: var(--of-accent);
-  color: #fff;
+  background: var(--d-head-on);
+  color: var(--d-head);
   font-size: 6.5pt;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -591,6 +701,8 @@
   font-size: 8.5pt;
   line-height: 1.25;
   margin-bottom: 1pt;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .of-opt-price {
@@ -604,7 +716,7 @@
 
 /* Wybrana opcja jest decyzją klienta, nie ozdobą — zaznaczamy ją delikatnym
    tłem na całej kolumnie, żeby dało się ją prześledzić od nagłówka do ceny. */
-.of-compare .of-opt-chosen {
+.of-compare tbody .of-opt-chosen {
   background: var(--of-tint);
 }
 
@@ -629,7 +741,7 @@
   border-bottom: 0.75pt solid var(--of-ink-rule);
   padding-top: 4pt;
   padding-bottom: 4pt;
-  font-size: 10.5pt;
+  font-size: 9.5pt;
   font-weight: 600;
   color: var(--of-ink);
 }
@@ -712,7 +824,7 @@
   text-align: left;
   font-weight: 400;
   color: var(--of-mid);
-  padding: 2pt 8pt 2pt 0;
+  padding: 2pt 8pt 2pt 7pt;
   font-size: 8.5pt;
   vertical-align: top;
 }
@@ -720,7 +832,7 @@
 .of-sum td {
   text-align: right;
   white-space: nowrap;
-  padding: 2pt 0;
+  padding: 2pt 7pt 2pt 0;
   vertical-align: top;
 }
 
@@ -736,13 +848,11 @@
 
 .of-sum .of-grand th,
 .of-sum .of-grand td {
-  border-top: 1.5pt solid var(--of-ink-rule);
-  border-bottom: 0.75pt solid var(--of-ink-rule);
-  padding-top: 4pt;
-  padding-bottom: 4pt;
+  background: var(--d-head);
+  color: var(--d-head-on);
+  padding: 5pt 7pt;
   font-size: 11.5pt;
   font-weight: 600;
-  color: var(--of-ink);
 }
 
 /* ---------- Warunki, uwagi, podpis ---------- */
@@ -761,7 +871,6 @@
   page-break-inside: avoid;
   font-size: 8.5pt;
   color: var(--of-mid);
-  max-width: 150mm;
 }
 
 .of-closing-para { margin-bottom: 2pt; }
@@ -775,9 +884,9 @@
 .of-check {
   margin-top: 10pt;
   padding: 6pt 8pt;
-  border: 0.75pt solid var(--of-rule);
+  border-radius: 2pt;
+  background: var(--of-tint);
   font-size: 8.5pt;
-  max-width: 150mm;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -821,7 +930,7 @@
   page: zlecenie;
   font-family: 'Geist Variable', 'Geist', 'Segoe UI', Arial, sans-serif;
   font-size: 10pt;
-  color: #15181c;
+  color: var(--d-ink);
 }
 
 .zl-top {
@@ -830,12 +939,12 @@
   align-items: flex-start;
   gap: 10mm;
   padding-bottom: 4pt;
-  border-bottom: 2pt solid #15181c;
+  border-bottom: 2pt solid var(--d-accent);
 }
 
 .zl-kind {
   font-size: 9pt;
-  color: #5a6069;
+  color: var(--d-mid);
 }
 
 .zl-numer {
@@ -844,13 +953,14 @@
   line-height: 1.1;
   /* Numer ma stać w jednej linii — złamany na pół przestaje być numerem */
   white-space: nowrap;
+  color: var(--d-accent);
 }
 
 .zl-meta { border-collapse: collapse; font-size: 9.5pt; }
 .zl-meta th {
   text-align: left;
   font-weight: 400;
-  color: #5a6069;
+  color: var(--d-mid);
   padding: 1pt 10pt 1pt 0;
   /* Etykiety nie mają się łamać — „Numer własny" w dwóch liniach rozpycha
      całą metrykę i rozjeżdża nagłówek. */
@@ -861,7 +971,7 @@
 .zl-meta .zl-termin td { font-weight: 600; font-size: 11pt; }
 
 .zl-uwagi { margin-top: 6pt; }
-.zl-uwagi h2 { font-size: 9pt; color: #5a6069; margin: 0 0 2pt; font-weight: 400; }
+.zl-uwagi h2 { font-size: 9pt; color: var(--d-mid); margin: 0 0 2pt; font-weight: 400; }
 .zl-uwagi p { margin: 0; }
 
 .zl-items {
@@ -873,27 +983,34 @@
 .zl-items th {
   text-align: left;
   font-size: 8.5pt;
-  color: #5a6069;
-  font-weight: 400;
-  padding: 3pt 4pt;
-  border-bottom: 0.75pt solid #15181c;
+  font-weight: 600;
+  padding: 4pt;
 }
+
+.zl-items thead { display: table-header-group; }
+.zl-items thead th,
+.zl-items thead .zl-lp {
+  background: var(--d-head);
+  color: var(--d-head-on);
+}
+
+/* Pozycja nie ma prawa pęknąć w pół — warsztat czytałby połowę opisu */
+.zl-poz { break-inside: avoid; page-break-inside: avoid; }
 
 .zl-poz td {
   padding: 5pt 4pt;
-  border-bottom: 0.5pt solid #c9ced6;
+  border-bottom: 0.5pt solid var(--d-hair);
   vertical-align: top;
-  /* Pozycja nie ma prawa pęknąć w pół — warsztat czytałby połowę opisu */
-  break-inside: avoid;
+  overflow-wrap: anywhere;
 }
 
-.zl-lp { width: 8mm; color: #5a6069; }
+.zl-lp { width: 8mm; color: var(--d-mid); }
 .zl-ilosc { width: 12mm; text-align: center; font-weight: 600; }
 .zl-etap { width: 26mm; }
 .zl-podpis { width: 34mm; }
 
 .zl-nazwa { font-weight: 600; font-size: 11pt; }
-.zl-material { color: #5a6069; font-size: 9pt; }
+.zl-material { color: var(--d-mid); font-size: 9pt; }
 
  /* Jedna para w wierszu, nie dwie jak na ofercie. Kartkę czyta się przy
     maszynie, często w rękawicach i pod kątem — ciasne dwie kolumny zmusiłyby
@@ -908,7 +1025,7 @@
   max-width: 95mm;
 }
 
-.zl-spec dt { color: #5a6069; white-space: nowrap; }
+.zl-spec dt { color: var(--d-mid); white-space: nowrap; }
 /* nierozdzielny kod tkaniny ma się złamać, a nie wyjść poza kartkę */
 .zl-spec dd { font-weight: 500; overflow-wrap: break-word; }
 .zl-spec dt::after { content: ':'; }
@@ -916,9 +1033,11 @@
 
 .zl-uwaga {
   margin-top: 3pt;
-  padding-left: 5pt;
-  border-left: 2pt solid #c2821a;
+  padding: 3pt 5pt;
+  border-radius: 2pt;
+  background: var(--d-tint);
   font-size: 9pt;
+  font-weight: 500;
 }
 
 /* Zdjęcie z pomiaru przy pozycji zlecenia. inline-block, nie block —
@@ -928,7 +1047,7 @@
   max-width: 55mm;
   max-height: 40mm;
   margin-top: 3pt;
-  border: 0.5pt solid #c9ced6;
+  border: 0.5pt solid var(--d-hair);
 }
 
 .zl-wlasny { font-weight: 600; }
@@ -941,13 +1060,13 @@
 
 .zl-protokol h2 {
   font-size: 9pt;
-  color: #5a6069;
+  color: var(--d-mid);
   font-weight: 400;
   margin: 0 0 3pt;
 }
 
 .zl-protokol .zl-items { margin-top: 0; }
-.zl-protokol td { padding: 3pt 4pt; border-bottom: 0.5pt solid #c9ced6; }
+.zl-protokol td { padding: 3pt 4pt; border-bottom: 0.5pt solid var(--d-hair); }
 
 .zl-odbior {
   margin: 6pt 0 0;
